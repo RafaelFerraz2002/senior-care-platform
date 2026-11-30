@@ -3,13 +3,24 @@ pre-commit:
   # um podia escrever por cima das correções do outro.
   piped: true
   commands:
-    prettier:
+    # Primeiro os segredos, sobre o que está em stage: o CI só os apanha depois do push, quando
+    # já estão no GitHub. --ignore-gitleaks-allow como no CI: um falso alarme declara-se no
+    # .gitleaksignore. Sem o binário (brew install gitleaks) avisa e continua; o CI volta a ver.
+    gitleaks:
       priority: 1
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --pre-commit --staged --redact --no-banner --ignore-gitleaks-allow .
+        else
+          echo "pre-commit: gitleaks não encontrado, segredos não verificados (brew install gitleaks)"
+        fi
+    prettier:
+      priority: 2
       glob: '*.{ts,tsx,mjs,json,md,yml}'
       run: pnpm exec prettier --write {staged_files}
       stage_fixed: true
     eslint:
-      priority: 2
+      priority: 3
       glob: '*.{ts,tsx,mjs}'
       run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
       stage_fixed: true

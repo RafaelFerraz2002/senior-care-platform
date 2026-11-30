@@ -1,0 +1,7 @@
+# Caminhos que o Claude Code só edita depois de o dono confirmar (hook ~/.claude/hooks/guarda-ficheiros.sh).
+# Um padrão glob por linha, relativo à raiz do repositório. Os ADRs aceites já são protegidos pelo próprio hook.
+
+# Valor de referência do tamanho das apps: mexer-lhe é uma exceção a um check.
+app-sizes.json
+# Código gerado a partir do OpenAPI: regenera-se, não se edita.
+packages/api-client/src/**
