@@ -6,7 +6,7 @@ Todo o trabalho segue o processo do [ADR-004](docs/adr/004-processo-desenvolvime
 
 1. **Todo o trabalho nasce de um issue.** Se não houver, cria-se antes de começar.
 2. **Branch** `tipo/#nr-descricao` a partir de `main` atualizado, por exemplo `feat/#42-registo-atividade`.
-3. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/) (`feat(registo): …`, `fix(api): …`, `docs(adr): …`). Os hooks (lefthook) formatam e verificam ao fazer commit; não se contornam.
+3. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/) (`feat(registo): …`, `fix(api): …`, `docs(adr): …`). Os hooks (lefthook) procuram segredos com o gitleaks (`brew install gitleaks`; sem ele, avisam e continuam), formatam e verificam ao fazer commit; não se contornam.
 4. **PR para `main`** com o título em Conventional Commits e `Closes #nr` na descrição. A descrição vem do template (`.github/pull_request_template.md`): "O que muda", a checklist "Pronto?" e `Closes #nr`.
 5. **Review:** o `/code-review` do Claude Code e o CodeRabbit comentam no PR. Cada conversa é corrigida, ou respondida com a justificação, e marcada como resolvida.
 6. **Squash merge**, feito pelo dono do repositório. O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
