@@ -19,7 +19,8 @@ Plataforma SaaS multi-organização para gestão de respostas sociais para idoso
    ```sh
    gh project item-edit 1 --owner RafaelFerraz2002 --url <url-do-issue> --field Status --value "Em curso"
    ```
-6. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+6. **Tickets sem código** (pesquisa, levantamento, páginas do Notion) não têm branch nem PR, e o resultado fica no Notion. Só fecham depois de o utilizador concordar, com um comentário que tem os links para as páginas e o que se decidiu. Se o ticket mudar alguma coisa no repositório, segue o fluxo normal, com PR.
+7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
 
 ## Regras que não se quebram
 
