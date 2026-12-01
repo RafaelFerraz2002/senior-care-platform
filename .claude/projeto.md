@@ -8,4 +8,4 @@ Lida pelo painel do progresso e pelos loops. Uma linha por campo; muda-a o dono.
 - project: 1
 - requisitos: Notion (IDs RD-, UT-, GL-…, na secção Requisitos de cada ticket)
 - revisores: CI (11 checks), CodeRabbit
-- feito: merge do PR
+- feito: merge do PR; num ticket sem código, o acordo do dono e o comentário de fecho (CLAUDE.md, regra 6)
