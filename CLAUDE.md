@@ -21,6 +21,7 @@ Plataforma SaaS multi-organização para gestão de respostas sociais para idoso
    ```
 6. **Tickets sem código** (pesquisa, levantamento, páginas do Notion) não têm branch nem PR, e o resultado fica no Notion. Só fecham depois de o utilizador concordar, com um comentário que tem os links para as páginas e o que se decidiu. Se o ticket mudar alguma coisa no repositório, segue o fluxo normal, com PR.
 7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+8. **A seguir:** o milestone da fase (`.claude/projeto.md`) tem sempre 2–3 tickets abertos com a etiqueta `a-seguir`: os que fazem mais sentido fazer a seguir, pelas dependências, pelo que desbloqueiam e pela prioridade. Ao fechar um ticket, ou quando a fase muda, revê-os: tira a etiqueta aos que deixaram de ser os próximos, põe-na nos novos com um comentário curto a dizer porquê, e diz ao dono o que mudou (ele pode trocar). O painel do Notion mostra-os.
 
 ## Regras que não se quebram
 
