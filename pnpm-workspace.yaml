@@ -20,6 +20,7 @@ allowBuilds:
 # Remover quando o @hey-api/openapi-ts passar a trazer um js-yaml corrigido.
 overrides:
   'js-yaml@4.2.0': 4.3.2
+  'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0
 
 # Cada entrada é uma exceção ao check `dependencias` (pnpm audit): só com autorização do dono,
 # com o motivo e a data de revisão na mesma linha (ADR-005, testes).
