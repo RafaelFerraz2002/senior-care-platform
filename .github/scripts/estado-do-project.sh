@@ -33,7 +33,7 @@ etiqueta() {
 
 # O Project inteiro, página a página, direto pela GraphQL (o «gh project» tenta adivinhar o tipo de
 # dono e falha com tokens só de leitura). Se vier incompleto, para antes de mexer em etiquetas.
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # $login, $number e $endCursor são variáveis da GraphQL: ficam literais.
 q='query($login: String!, $number: Int!, $endCursor: String) {
   user(login: $login) { projectV2(number: $number) { items(first: 100, after: $endCursor) {
     totalCount
