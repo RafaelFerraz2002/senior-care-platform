@@ -2,7 +2,7 @@
 
 - **Ticket:** [#36](https://github.com/RafaelFerraz2002/senior-care-platform/issues/36) (épico [#1](https://github.com/RafaelFerraz2002/senior-care-platform/issues/1))
 - **Data:** 2026-12-03
-- **Estado:** em revisão pelo dono
+- **Estado:** aprovado pelo dono
 
 ## Porquê
 
