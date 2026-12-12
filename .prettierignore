@@ -10,3 +10,5 @@ pnpm-lock.yaml
 
 # ADRs aceites não se reescrevem: o Prettier não lhes mexe
 docs/adr/
+# Gerado pelo drizzle-kit (pnpm --filter @scp/api db:generate): não se formata à mão.
+apps/api/drizzle/meta/

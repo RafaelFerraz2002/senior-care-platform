@@ -5,7 +5,14 @@
       "dependsOn": ["^build"],
       "persistent": true,
       "cache": false,
-      "passThroughEnv": ["API_PORT", "DATABASE_URL", "LOG_LEVEL", "SENTRY_DSN", "VITE_SENTRY_DSN"]
+      "passThroughEnv": [
+        "API_PORT",
+        "DATABASE_URL",
+        "LOG_LEVEL",
+        "MIGRATION_DATABASE_URL",
+        "SENTRY_DSN",
+        "VITE_SENTRY_DSN"
+      ]
     },
     "build": {
       "dependsOn": ["^build"],
