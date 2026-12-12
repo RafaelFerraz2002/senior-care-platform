@@ -171,7 +171,7 @@ Uma tabela da organização tem **uma só política**, a canónica (`isolamento_
 
 - **Gerar:** `pnpm --filter @scp/api db:generate` gera o SQL em `apps/api/drizzle/` a partir do schema. O SQL fica versionado e revê-se no PR.
 - **Escritas à mão** (funções, permissões, o que o Drizzle não gera): `pnpm --filter @scp/api exec drizzle-kit generate --custom --name <nome>` cria um ficheiro vazio, na ordem certa.
-- **Aplicar:** `pnpm db:migrate`, com o `MIGRATION_DATABASE_URL`. O `pnpm dev` e o e2e aplicam-nas sozinhos.
+- **Aplicar:** `pnpm db:migrate`, com o `MIGRATION_DATABASE_URL` (lido do `.env`; uma variável já definida no ambiente manda). O `pnpm dev` e o e2e aplicam-nas sozinhos.
 
 ### O que os testes apanham sozinhos
 
