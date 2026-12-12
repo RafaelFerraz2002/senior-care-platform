@@ -41,7 +41,8 @@ export default defineConfig({
     }),
   ],
   server: { port: 5174, strictPort: true, proxy },
-  preview: { port: 5174, strictPort: true, proxy },
+  // O staging local (#19) chega pelos túneis do Cloudflare: só o preview aceita esses endereços.
+  preview: { port: 5174, strictPort: true, proxy, allowedHosts: ['.trycloudflare.com'] },
   test: {
     coverage: coverage('unit'),
     environment: 'jsdom',

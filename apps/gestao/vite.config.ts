@@ -12,7 +12,8 @@ const proxy = {
 export default defineConfig({
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
   server: { port: 5173, strictPort: true, proxy },
-  preview: { port: 5173, strictPort: true, proxy },
+  // O staging local (#19) chega pelos túneis do Cloudflare: só o preview aceita esses endereços.
+  preview: { port: 5173, strictPort: true, proxy, allowedHosts: ['.trycloudflare.com'] },
   test: {
     coverage: coverage('unit'),
     environment: 'jsdom',

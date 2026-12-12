@@ -18,7 +18,8 @@
     "test:all": "turbo run test test:integration test:seguranca test:e2e",
     "generate:api-client": "turbo run build --filter=@scp/api && pnpm --filter @scp/api generate:openapi && pnpm --filter @scp/api-client generate",
     "check:size": "node scripts/check-size.mjs",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "staging:local": "node scripts/staging-local.mjs"
   },
   "devDependencies": {
     "@scp/config": "workspace:*",

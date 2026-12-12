@@ -54,12 +54,35 @@ O `VITE_SENTRY_DSN` das apps web vem do ambiente do build (`VITE_SENTRY_DSN=… 
 
 Os serviços do `docker compose` **ficam a correr** quando se pára o `pnpm dev`. Para os parar: `docker compose down`.
 
+## Staging local (temporário)
+
+Enquanto não há staging na nuvem ([#19](https://github.com/RafaelFerraz2002/senior-care-platform/issues/19)), o `pnpm staging:local` mostra a versão compilada a partir deste computador, com um endereço `https://` público para cada app. Serve para testar o PIN em tablets e para a Coophousing ver o progresso.
+
+```sh
+pnpm staging:local
+```
+
+Sobe os serviços, compila tudo, arranca a API e as duas apps (`vite preview`, só em `127.0.0.1`) e abre dois túneis rápidos do Cloudflare (`cloudflared` em Docker, sem conta). No fim mostra os endereços:
+
+| O quê          | Endereço                                      |
+| -------------- | --------------------------------------------- |
+| Gestão         | `https://<aleatório>.trycloudflare.com`       |
+| Registo Diário | `https://<outro aleatório>.trycloudflare.com` |
+| API            | `/api` em qualquer dos dois                   |
+
+- Cada app chama a API pelo seu próprio endereço (`/api`), por isso os cookies são do próprio site e funcionam no Safari (ADR-003).
+- **Só dados fictícios** (ADR-006): o endereço é público enquanto o túnel estiver aberto.
+- Os endereços **mudam a cada arranque** e só funcionam com o computador ligado e o comando a correr. Não há deploy automático: para mostrar o `main` mais recente, `git pull` e arrancar de novo.
+- `Ctrl+C` pára a API, as apps e os túneis. Os serviços do `docker compose` ficam a correr, como no `pnpm dev`.
+- Usa as portas 5173 e 5174 e a `API_PORT` do `.env`: não corre ao mesmo tempo que o `pnpm dev`.
+
 ## Comandos
 
 | Comando                    | O que faz                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
 | `pnpm install`             | Instala as dependências e os hooks do git.                                                        |
 | `pnpm dev`                 | Serviços, API e apps em modo de desenvolvimento.                                                  |
+| `pnpm staging:local`       | Versão compilada com endereços públicos temporários (ver "Staging local").                        |
 | `pnpm build`               | Compila as apps e os pacotes.                                                                     |
 | `pnpm lint`                | ESLint (fronteiras entre módulos e formato dos nomes).                                            |
 | `pnpm typecheck`           | Verificação de tipos.                                                                             |
