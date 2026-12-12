@@ -9,7 +9,7 @@ Todo o trabalho segue o processo do [ADR-004](docs/adr/004-processo-desenvolvime
 3. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/) (`feat(registo): …`, `fix(api): …`, `docs(adr): …`). Os hooks (lefthook) procuram segredos com o gitleaks (`brew install gitleaks`; sem ele, avisam e continuam), formatam e verificam ao fazer commit; não se contornam.
 4. **PR para `main`** com o título em Conventional Commits e `Closes #nr` na descrição. A descrição vem do template (`.github/pull_request_template.md`): "O que muda", a checklist "Pronto?" e `Closes #nr`.
 5. **Review:** o `/code-review` do Claude Code e o CodeRabbit comentam no PR. Cada conversa é corrigida, ou respondida com a justificação, e marcada como resolvida.
-6. **Squash merge**, feito pelo dono do repositório. O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
+6. **Squash merge**, feito pelo dono do repositório ou pelo Claude Code a pedido explícito do dono, PR a PR (regras no `CLAUDE.md`, ponto 9). Antes do merge: CI verde, conversas resolvidas e PR atualizado com o `main`; num PR que mexe em RLS, autenticação, RGPD ou saúde, os testes de segurança e RGPD do ADR-005 existem e passam, sem exceções, e não há dados pessoais em logs nem no Sentry (ADR-006). O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
 
 ## Definição de pronto
 
@@ -20,7 +20,7 @@ Segundo o ADR-004, um ticket está pronto quando:
 3. a documentação afetada está atualizada;
 4. não tem dados reais nem segredos;
 5. passou pelo review e tem todas as conversas resolvidas;
-6. o dono fez o merge, que vale como aprovação, e o issue está em **Feito**.
+6. o dono fez o merge, ou pediu-o ao Claude Code, o que vale como aprovação, e o issue está em **Feito**.
 
 ## O que cada PR tem de trazer
 
