@@ -2,7 +2,7 @@
 
 - **Ticket:** [#27](https://github.com/RafaelFerraz2002/senior-care-platform/issues/27) (épico [#3](https://github.com/RafaelFerraz2002/senior-care-platform/issues/3))
 - **Data:** 2026-12-12
-- **Estado:** mapeamento, proposta e levantamento das exportações feitos. Falta a decisão do dono sobre a origem dos dados (secção 7).
+- **Estado:** concluído. O dono escolheu a exportação completa do MySenior como origem dos dados (12/12/2026).
 - **Fontes:** o levantamento do MySenior de 26/09/2026, a base Requisitos no Notion (validações do dono de 13/10/2026) e uma sessão só de leitura a 12/12/2026, com o login feito pelo dono, em que se leram os modelos dos ecrãs e o código da aplicação, sem abrir dados de utentes. Nenhum dado real foi lido para este documento.
 
 ## 1. O que muda a decisão
@@ -69,10 +69,17 @@ _Rejeitado:_ migrar tudo de uma vez para não fazer duas migrações. Trazia dad
 
 ## 5. Plano de migração
 
-1. **Origem dos dados:** uma de duas, a decidir pelo dono (secção 7). **A) A exportação completa do MySenior:** estruturada e sem erros de cópia, mas traz todos os dados de saúde da organização, que é preciso abrir só no ambiente de produção e apagar depois de carregar o que o piloto usa. **B) Uma folha preenchida pela Coophousing** a partir dos ecrãs: com 13 utentes é viável, só contém o que migra (minimização, ADR-006), mas pode ter erros de cópia, que a validação da secção 6 apanha. **Recomendação: B** para o piloto, e A para a mudança definitiva, quando forem precisos o histórico e a saúde.
-2. **Formato de entrada:** um modelo de folha (CSV) por tabela da secção 4, com os nomes das colunas do nosso modelo. O modelo vive no repositório **vazio**, com uma linha de exemplo fictícia.
-3. **Carregamento:** um script que lê os CSV e escreve pela API ou pelo `withOrganizacao`, nunca com o papel dono. Corre **contra a produção**, a partir de um ficheiro que não fica guardado em lado nenhum depois. O script é um ticket à parte (o importador está fora do âmbito do #27).
-4. **Ensaio:** o mesmo script corre antes no staging com uma folha **fictícia** do mesmo tamanho, para apanhar erros de formato sem dados reais.
+1. **Origem dos dados: a exportação completa do MySenior** (decisão do dono, 12/12/2026). Os dados vêm estruturados e sem erros de cópia, e o mesmo caminho serve depois para a mudança definitiva. Como o zip traz **todos** os dados da organização, incluindo a saúde de todos os utentes:
+   - **só se pede quando a produção existir** e o importador estiver testado no staging, nunca antes. Um pedido feito agora deixava os dados reais num computador sem sítio para onde ir;
+   - o pedido fica registado: quem o fez, quando e porquê (ADR-006, saída de dados), e a Coophousing, que é a responsável pelo tratamento, sabe e concorda antes de ser feito;
+   - o zip abre-se só no ambiente de produção, ou numa máquina controlada só durante o carregamento, e apaga-se a seguir. O importador lê apenas o que a secção 4 diz que migra e ignora o resto;
+   - nunca entra no repositório, em issues, em logs nem em ferramentas de IA.
+
+   _Rejeitado:_ uma folha preenchida pela Coophousing. Só trazia o que migra, mas com erros de cópia, e teria de ser feita de novo na mudança definitiva.
+
+2. **Formato de entrada:** o formato dos ficheiros dentro do zip ainda não se conhece. O importador começa por um passo que só lê a estrutura (nomes dos ficheiros e das colunas, sem os valores), para se escrever o mapeamento da secção 3 contra a estrutura real. Para o ensaio no staging, cria-se um zip **fictício** com a mesma estrutura.
+3. **Carregamento:** o importador escreve pelo `withOrganizacao`, nunca com o papel dono, e corre **contra a produção**. É um ticket à parte (o importador está fora do âmbito do #27).
+4. **Ensaio:** o importador corre antes no staging com o zip **fictício**, para apanhar erros de formato sem dados reais.
 
 ## 6. Validação com a Coophousing
 
@@ -81,10 +88,11 @@ _Rejeitado:_ migrar tudo de uma vez para não fazer duas migrações. Trazia dad
 3. **Um turno de prova:** para cada utente, as atividades de um turno no Registo Diário novo comparadas com as do MySenior (nome, hora, nível de ajuda).
 4. **Aceitação escrita** da Coophousing antes de o piloto começar, junto com a checklist de entrada do ADR-006 (secção 13).
 
-## 7. O que falta para fechar o #27
+## 7. Estado do #27
 
 - [x] Levantamento das exportações (secção 2).
 - [x] Mapeamento para o modelo de dados (secção 3).
 - [x] O que migra e o que fica de fora (secção 4).
-- [x] Plano de migração e de validação (secções 5 e 6).
-- [ ] Decisão do dono sobre a origem dos dados (secção 5, ponto 1).
+- [x] Plano de migração e de validação (secções 5 e 6), com a origem dos dados decidida.
+
+**A seguir:** um ticket para o importador (depois do modelo de dados e do staging), com o passo de leitura da estrutura do zip e o ensaio com um zip fictício.
