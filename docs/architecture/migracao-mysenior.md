@@ -1,0 +1,89 @@
+# Migração do MySenior para o piloto: spike
+
+- **Ticket:** [#27](https://github.com/RafaelFerraz2002/senior-care-platform/issues/27) (épico [#3](https://github.com/RafaelFerraz2002/senior-care-platform/issues/3))
+- **Data:** 2026-12-12
+- **Estado:** primeira parte. O mapeamento e a proposta estão feitos; o levantamento das exportações precisa de uma sessão no MySenior com o dono presente (secção 2).
+- **Fontes:** o levantamento do MySenior de 26/09/2026 e a base Requisitos no Notion (validações do dono de 13/10/2026). Nenhum dado real foi lido para este documento.
+
+## 1. O que muda a decisão
+
+- **A dimensão é pequena:** 13 utentes ativos, todos em estrutura residencial; 0 em centro de dia e 0 em apoio domiciliário.
+- **Não há planos individuais para migrar:** 0 ativos, 0 em rascunho, 13 utentes sem plano (UT-07). O que existe é o **plano de cuidados** (as atividades de vida diária de cada utente, com hora e nível de ajuda), que o Registo Diário mostra (RD-05).
+- **O MySenior continua a ser o registo oficial durante o piloto** (ADR-006, secção 2): o piloto corre em paralelo, num local, de preferência só com o Registo Diário.
+- **Dados reais só em produção** (ADR-006). Os ficheiros exportados nunca entram no repositório, em issues nem no computador de desenvolvimento para lá do tempo de carregar a produção.
+
+Com 13 utentes e sem histórico obrigatório, **a migração do piloto é pequena e pode ser quase manual**. Um importador genérico não se paga agora.
+
+## 2. Exportações que o MySenior permite
+
+| Via                                                        | O que se sabe                                                                                                                                                                                     | Confiança                                              | Para confirmar                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Administração → Exportações** (AD-08)                    | Há "Nova Exportação" e uma lista de pedidos para descarregar.                                                                                                                                     | Ecrã visto; conteúdo e formato **não vistos**          | Ver a lista e se há exportações antigas; o formato (CSV, Excel, JSON?) e o que inclui. **Pedir uma exportação nova é uma ação de escrita**: só o dono a pode decidir e fazer.              |
+| **API pública** (AD-09)                                    | Ecrã com "Nova API Key" e "Documentação". Nenhuma chave criada.                                                                                                                                   | Ecrã visto; documentação **não aberta**                | Ler a documentação (só leitura): que entidades e campos expõe. Criar uma chave é escrita e decisão do dono. Se a API cobrir utentes e atividades, é a via mais limpa (dados estruturados). |
+| **Relatórios** (botão "Relatório" em quase todos os ecrãs) | Existem; formato desconhecido (PDF ou Excel?).                                                                                                                                                    | Botões vistos                                          | Um relatório da pesquisa avançada de utentes (UT-03) com as colunas certas daria a lista de utentes. Gerar um relatório pode ficar registado do lado do MySenior.                          |
+| **Pedido formal ao fornecedor**                            | A Coophousing é a responsável pelo tratamento e o MySenior é subcontratante. O contrato de subcontratação deve prever a devolução dos dados no fim do serviço (RGPD, art. 28.º, n.º 3, alínea g). | Regra geral do RGPD; o contrato concreto não foi visto | A Coophousing pede ao MySenior uma exportação completa. É a via certa para a mudança definitiva, depois do piloto.                                                                         |
+| Ler a API interna da aplicação web                         | O browser chama a API do MySenior para cada ecrã, e seria possível ler esses dados.                                                                                                               | Visto no levantamento                                  | **Não recomendado:** contorna o fornecedor, depende dos termos do contrato e faz passar dados reais por ferramentas de desenvolvimento.                                                    |
+
+**Sessão a combinar com o dono** (só leitura; o login e o PIN são escritos por ele; regras do `CLAUDE.md` da pasta-mãe):
+
+1. Abrir Administração → Exportações e ver a lista, **sem** carregar em "Nova Exportação".
+2. Abrir a documentação da API, **sem** criar chave.
+3. Abrir a aba "Vida Diária" do plano de um utente para ver os campos do plano de cuidados (dias da semana, repetições, nível de ajuda). É a pergunta 1 do [modelo de dados](data-model.md#9-perguntas-em-aberto) e bloqueia o passo 4 da implementação.
+4. Relatório de segurança no fim, como da última vez.
+
+## 3. Mapeamento para o modelo de dados
+
+Campos conhecidos do MySenior (Notion, Requisitos) → tabelas do [modelo de dados](data-model.md).
+
+| MySenior                                                                                                                                | Nosso modelo                                                                | Notas                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Organização: código do local, nome, morada, fuso horário (AD-02)                                                                        | `organizacoes` + `locais`                                                   | O código do login é do ticket do login (ADR-003).                                                                                                                                           |
+| Respostas sociais ativas (AD-03)                                                                                                        | `locais.respostas_sociais`                                                  |                                                                                                                                                                                             |
+| Turnos (AD-03)                                                                                                                          | `turnos`                                                                    | Copiar as horas da Coophousing.                                                                                                                                                             |
+| Funções (FN-07)                                                                                                                         | `funcoes`                                                                   |                                                                                                                                                                                             |
+| Funcionário: nome, função, perfil, respostas sociais (FN-07)                                                                            | `funcionarios` + `funcionarios_locais`                                      | **O PIN não migra:** cada pessoa recebe um PIN novo e troca-o na primeira entrada (ADR-003). Os perfis do MySenior não se copiam: as permissões novas atribuem-se no ticket das permissões. |
+| Utente: nome completo, nome a ser tratado, data de nascimento, sexo (UT-04)                                                             | `utentes`                                                                   |                                                                                                                                                                                             |
+| Inscrição: resposta social, nº de processo, data de admissão, quarto (FU-04)                                                            | `utentes.numero_processo` + `inscricoes`                                    | O nº de processo mantém-se, para a equipa reconhecer os utentes.                                                                                                                            |
+| Foto do utente                                                                                                                          | `utentes.foto_ficheiro_id`                                                  | Só quando houver ficheiros. Útil no tablet (RD-03), mas pode entrar depois.                                                                                                                 |
+| Grupos e tipos de AVD, resultados possíveis (AV-01, AV-03, RD-07)                                                                       | `grupos_atividade`, `tipos_atividade`, `opcoes_resultado`, `campos_medicao` | Configuração, não é dado pessoal. Comparar com os valores por omissão e acrescentar o que faltar.                                                                                           |
+| Atividades de vida diária planeadas por utente, com hora e nível de ajuda (RD-05, RD-06)                                                | `plano_atividades` + `plano_atividades_horarios`                            | Depende da sessão (secção 2, ponto 3).                                                                                                                                                      |
+| Tipos de ocorrência (RD-09)                                                                                                             | `tipos_ocorrencia`                                                          |                                                                                                                                                                                             |
+| Cartões, saúde, pessoas relacionadas (FU-04)                                                                                            | `utentes_identificacao`, `utentes_saude`, (M3)                              | Não migram no piloto.                                                                                                                                                                       |
+| Terapêutica, vacinas, alergias, consultas, feridas, documentos, diários, ocorrências e registos antigos, mensalidades, DP, candidaturas | (módulos do M3)                                                             | Não migram no piloto.                                                                                                                                                                       |
+
+## 4. O que migra no piloto
+
+**Migra:**
+
+- a configuração: locais, respostas sociais, turnos, funções, catálogo de atividades e tipos de ocorrência;
+- os funcionários do local do piloto: nome, nome curto, função, local (sem PIN nem senha);
+- os utentes do local do piloto: nome completo, nome a ser tratado, data de nascimento, sexo, nº de processo, inscrição (resposta social, data de admissão, quarto);
+- o plano de cuidados de cada utente: atividades, horas, dias e nível de ajuda.
+
+**Fica de fora, e porquê:**
+
+- **Histórico de registos, ocorrências e diários:** o MySenior continua a ser o registo oficial durante o piloto, por isso o histórico continua lá. Trazê-lo é o maior volume de dados de saúde e o mais difícil de validar, para um benefício que o piloto não precisa. Revê-se na mudança definitiva.
+- **Identificação, saúde, terapêutica e documentos:** o piloto não tem ecrãs que os usem. Pelo princípio da minimização (ADR-006), não se trazem dados que não se usam.
+- **PINs e senhas:** nunca se copiam credenciais de outro sistema (ADR-003).
+
+_Rejeitado:_ migrar tudo de uma vez para não fazer duas migrações. Trazia dados de saúde sem ecrã para os ver nem auditoria para os proteger, contra o ADR-006.
+
+## 5. Plano de migração
+
+1. **Origem dos dados:** pela ordem de preferência, a API pública (se a documentação cobrir os campos), uma exportação do MySenior pedida pela Coophousing, ou uma folha preenchida pela Coophousing a partir dos ecrãs. Com 13 utentes, a folha é viável e não depende do fornecedor.
+2. **Formato de entrada:** um modelo de folha (CSV) por tabela da secção 4, com os nomes das colunas do nosso modelo. O modelo vive no repositório **vazio**, com uma linha de exemplo fictícia.
+3. **Carregamento:** um script que lê os CSV e escreve pela API ou pelo `withOrganizacao`, nunca com o papel dono. Corre **contra a produção**, a partir de um ficheiro que não fica guardado em lado nenhum depois. O script é um ticket à parte (o importador está fora do âmbito do #27).
+4. **Ensaio:** o mesmo script corre antes no staging com uma folha **fictícia** do mesmo tamanho, para apanhar erros de formato sem dados reais.
+
+## 6. Validação com a Coophousing
+
+1. **Contagens:** utentes, funcionários e atividades planeadas por utente iguais às do MySenior.
+2. **Lista lado a lado:** a direção técnica confere, utente a utente, o nome, o nº de processo, a data de admissão e o quarto na Gestão nova.
+3. **Um turno de prova:** para cada utente, as atividades de um turno no Registo Diário novo comparadas com as do MySenior (nome, hora, nível de ajuda).
+4. **Aceitação escrita** da Coophousing antes de o piloto começar, junto com a checklist de entrada do ADR-006 (secção 13).
+
+## 7. O que falta para fechar o #27
+
+- [ ] Sessão no MySenior (secção 2), com o relatório de segurança no fim.
+- [ ] Decisão do dono sobre a origem dos dados (secção 5, ponto 1) e, se for o caso, o pedido da Coophousing ao MySenior.
+- [ ] Atualizar este documento com o que a sessão mostrar.
