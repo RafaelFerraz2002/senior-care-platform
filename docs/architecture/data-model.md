@@ -61,7 +61,9 @@ erDiagram
 
     utentes ||--o{ plano_atividades : "plano de cuidados"
     tipos_atividade ||--o{ plano_atividades : ""
-    plano_atividades ||--|{ plano_atividades_horarios : "a que horas"
+    plano_atividades ||--|{ plano_atividades_frequencias : quando
+    plano_atividades_frequencias ||--|{ plano_atividades_horas : "a que horas"
+    turnos ||--o{ plano_atividades_horas : "durante o turno"
 
     utentes ||--o{ planos_individuais : ""
     planos_individuais ||--o{ planos_individuais_diagnosticos : ""
@@ -70,7 +72,7 @@ erDiagram
     utentes ||--o{ ausencias : ""
     utentes ||--o{ registos_atividade : ""
     tipos_atividade ||--o{ registos_atividade : ""
-    plano_atividades ||--o{ registos_atividade : "se planeada"
+    plano_atividades_horas ||--o{ registos_atividade : "se planeada"
     opcoes_resultado ||--o{ registos_atividade : avaliacao
     registos_atividade ||--o{ registos_atividade_valores : ""
     campos_medicao ||--o{ registos_atividade_valores : ""
@@ -82,7 +84,7 @@ erDiagram
     funcionarios ||--o{ ocorrencias : autor
 ```
 
-Todas as tabelas acima, exceto `organizacoes`, são tabelas da organização.
+Todas as tabelas acima, exceto `organizacoes`, são tabelas da organização. A `feriados` (6.2), da plataforma, não aparece no diagrama.
 
 ## 3. Organização, locais, turnos e funcionários
 
@@ -200,78 +202,106 @@ Um tipo pode ter só opções (refeições), só medições, ou as duas (tensão
 
 Os limites `minimo` e `maximo` servem para recusar erros de escrita (uma tensão de 1200), não para alertas clínicos.
 
-**Nível de ajuda** (os "corações" do RD-05 e o "Tipo de ajuda" do RD-06): lista fixa da plataforma, `autonomo`, `supervisao`, `ajuda_parcial`, `ajuda_total`. ⚠️ Os valores exatos do MySenior estão por confirmar (ver perguntas em aberto).
+**Nível de ajuda** (os "corações" do RD-05 e o "Tipo de ajuda" do RD-06): lista fixa da plataforma, como no MySenior, onde também é uma lista global e não da organização (confirmado a 12/12/2026): `independente`, `supervisao`, `ajuda_parcial`, `ajuda_total` (no MySenior, `NAP`, `SUP`, `PAR` e `TOT`). Nem todos os tipos de atividade usam nível de ajuda (uma medição de tensão não usa): `tipos_atividade.usa_nivel_ajuda boolean`.
 
 ## 6. O plano e as atividades de cada turno
 
 ### 6.1 Duas coisas diferentes: o plano de cuidados e o plano individual
 
-No MySenior, a Coophousing tem **13 utentes e 0 planos individuais** (UT-07), mas o Registo Diário mostra atividades planeadas para esses utentes, com hora e nível de ajuda (RD-05, RD-06). ⚠️ Daqui se deduz que a lista de cuidados diários de um utente **não depende** de existir um plano individual aprovado.
+No MySenior, a Coophousing tem **13 utentes e 0 planos individuais** (UT-07), mas o Registo Diário mostra atividades planeadas para esses utentes, com hora e nível de ajuda (RD-05, RD-06). A aplicação confirma porquê (vista a 12/12/2026, nos modelos dos ecrãs, sem abrir dados de utentes): a ficha de cada utente tem um **plano de cuidados** próprio (atividade, frequência, indicações, tipo de ajuda), separado do **plano individual** formal (diagnósticos, objetivos, coordenadores, intervenientes, duração, avaliação intermédia, data de ativação).
 
-Por isso separam-se:
+Por isso separam-se também aqui:
 
-- **Plano de cuidados** (`plano_atividades` + `plano_atividades_horarios`): o que fazer a cada utente e a que horas. É o que gera as atividades do Registo Diário. Existe desde a admissão. **É o núcleo do piloto.**
-- **Plano individual** (`planos_individuais`): o documento formal (diagnósticos, objetivos, avaliação, revisão), com estados. Fica só com a estrutura mínima agora; o conteúdo completo desenha-se no M3, depois de ver o formulário no MySenior.
+- **Plano de cuidados** (`plano_atividades`, `plano_atividades_frequencias`, `plano_atividades_horas`): o que fazer a cada utente, quando e com que ajuda. É o que gera as atividades do Registo Diário. Existe desde a admissão. **É o núcleo do piloto.**
+- **Plano individual** (`planos_individuais`): o documento formal, com estados. Fica só com a estrutura mínima agora; o conteúdo completo desenha-se no M3.
 
 _Rejeitado:_ as atividades penduradas no plano individual (`plano_individual_id NOT NULL`). Obrigaria a criar um plano formal "vazio" para cada utente só para poder registar cuidados, que é exatamente o que a Coophousing não faz hoje.
 
 ### 6.2 Tabelas
 
-**`plano_atividades`**: uma linha por atividade que um utente tem no plano.
+As regras de frequência copiam as do MySenior, para a migração e a equipa não perderem nada.
 
-| Coluna                | Tipo                   | Notas                                                          |
-| --------------------- | ---------------------- | -------------------------------------------------------------- |
-| `utente_id`           | `uuid NOT NULL`        | → `utentes`, `CASCADE`.                                        |
-| `tipo_atividade_id`   | `uuid NOT NULL`        | → `tipos_atividade`.                                           |
-| `nivel_ajuda`         | `text`                 | Sugerido no registo; quem regista pode mudar.                  |
-| `instrucoes`          | `text`                 | O que a equipa precisa de saber ("dieta mole"). Dado de saúde. |
-| `plano_individual_id` | `uuid`                 | Opcional: se nasceu de um plano individual.                    |
-| `valido_desde`        | `timestamptz NOT NULL` |                                                                |
-| `valido_ate`          | `timestamptz`          | Nula enquanto está em vigor.                                   |
-| `criado_por`          | `uuid NOT NULL`        | → `funcionarios`.                                              |
+**`plano_atividades`**: uma linha por atividade que um utente tem no plano, numa versão (ver "Mudar o plano", abaixo).
 
-**`plano_atividades_horarios`**: a que horas e em que dias.
+| Coluna                | Tipo                   | Notas                                                                           |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| `utente_id`           | `uuid NOT NULL`        | → `utentes`, `CASCADE`.                                                         |
+| `tipo_atividade_id`   | `uuid NOT NULL`        | → `tipos_atividade`.                                                            |
+| `nivel_ajuda`         | `text`                 | Só se o tipo usar nível de ajuda. Sugerido no registo; quem regista pode mudar. |
+| `indicacoes`          | `text`                 | Até 500 caracteres, como no MySenior ("dieta mole"). Dado de saúde.             |
+| `plano_individual_id` | `uuid`                 | Opcional: se nasceu de um plano individual.                                     |
+| `valido_desde`        | `timestamptz NOT NULL` |                                                                                 |
+| `valido_ate`          | `timestamptz`          | Nula enquanto está em vigor.                                                    |
+| `versao_anterior_id`  | `uuid`                 | → `plano_atividades`. Liga as versões, para o "ver histórico".                  |
+| `criado_por`          | `uuid NOT NULL`        | → `funcionarios`.                                                               |
 
-| Coluna               | Tipo                  | Notas                                                                                                              |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `plano_atividade_id` | `uuid NOT NULL`       | → `plano_atividades`, `CASCADE`.                                                                                   |
-| `hora`               | `time NOT NULL`       | Hora do relógio da organização.                                                                                    |
-| `dias_semana`        | `smallint[] NOT NULL` | 1 = segunda … 7 = domingo (ISO). `CHECK` entre 1 e 7, sem repetidos, não vazio. Todos os dias = `{1,2,3,4,5,6,7}`. |
+Unicidade parcial: **uma versão em vigor por utente e por tipo de atividade** (`WHERE valido_ate IS NULL`). Para o mesmo tipo a horas diferentes usam-se várias frequências ou várias horas.
 
-Exemplo fictício: "Reforço hídrico, ajuda parcial, às 10:30 e às 15:30 todos os dias" é uma linha em `plano_atividades` e duas em `plano_atividades_horarios`.
+**`plano_atividades_frequencias`**: quando. Uma atividade pode ter várias (por exemplo, "todos os dias às 09:00" e "às segundas também às 21:00").
 
-**Mudar o plano nunca altera uma linha em vigor.** Fecha-se a linha antiga (`valido_ate = agora`) e cria-se uma nova (`valido_desde = agora`), na mesma transação. Assim fica guardado o que estava planeado em qualquer momento do passado, e as estatísticas de "atividades não tratadas" de um mês antigo (FU-01) continuam certas depois de o plano mudar. As linhas fechadas e os seus horários são só de leitura.
+| Coluna               | Tipo                | Notas                                                                                           |
+| -------------------- | ------------------- | ----------------------------------------------------------------------------------------------- |
+| `plano_atividade_id` | `uuid NOT NULL`     | → `plano_atividades`, `CASCADE`.                                                                |
+| `frequencia`         | `text NOT NULL`     | `unica`, `diaria`, `semanal` ou `mensal`.                                                       |
+| `repetir_cada`       | `smallint NOT NULL` | 1 = todos os dias, semanas ou meses; 2 = dia sim dia não… Até 30 (dias, semanas) ou 12 (meses). |
+| `dias_semana`        | `smallint[]`        | Só na semanal: 1 = segunda … 7 = domingo (ISO). `CHECK` entre 1 e 7, sem repetidos, não vazio.  |
+| `inclui_feriados`    | `boolean NOT NULL`  | Se não, a atividade não acontece nos feriados.                                                  |
+| `data_inicio`        | `date NOT NULL`     | Na única, é o dia.                                                                              |
+| `data_fim`           | `date`              | Nula = sem fim. Na única, igual à `data_inicio`.                                                |
+
+**`plano_atividades_horas`**: a que horas, em cada dia em que a frequência acontece. Até 10 por frequência, como no MySenior.
+
+| Coluna          | Tipo            | Notas                                                                                         |
+| --------------- | --------------- | --------------------------------------------------------------------------------------------- |
+| `frequencia_id` | `uuid NOT NULL` | → `plano_atividades_frequencias`, `CASCADE`.                                                  |
+| `hora`          | `time`          | Hora do relógio da organização.                                                               |
+| `turno_id`      | `uuid`          | → `turnos`. "Durante o turno", sem hora certa. `CHECK`: exatamente um de `hora` e `turno_id`. |
+
+"Duas vezes durante a manhã" são duas linhas com o mesmo `turno_id`, para cada uma ter o seu registo.
+
+Exemplo fictício: "Reforço hídrico, ajuda parcial, todos os dias exceto feriados, às 10:30 e uma vez durante a tarde" é uma linha em `plano_atividades`, uma em `plano_atividades_frequencias` e duas em `plano_atividades_horas`.
+
+**`feriados`**: tabela **da plataforma** (sem `organizacao_id`, o `app` só lê), com `data` e `nome`, só com os feriados nacionais. Entra na lista de tabelas da plataforma do teste de catálogo. Os feriados municipais ficam para quando alguém os pedir (seriam por local).
+
+**Mudar o plano nunca altera uma versão em vigor.** Mudar a frequência, as horas, o nível de ajuda ou as indicações fecha a versão antiga (`valido_ate = agora`) e cria uma nova (`valido_desde = agora`, `versao_anterior_id`), com as suas frequências e horas, na mesma transação. "Remover atividade" só fecha a versão. Assim fica guardado o que estava planeado em qualquer momento do passado, e as estatísticas de "atividades não tratadas" de um mês antigo (FU-01) continuam certas depois de o plano mudar. As versões fechadas, as suas frequências e as suas horas são só de leitura.
 
 **`planos_individuais`** (estrutura mínima): `utente_id`, `estado` (`rascunho`, `ativo`, `arquivado`), `data_inicio`, `data_revisao`, `aprovado_por`, `aprovado_em`. Unicidade parcial: um plano `ativo` por utente. **`diagnosticos`** (catálogo, UT-08) e **`planos_individuais_diagnosticos`** (ligação).
 
 ### 6.3 Como se geram as atividades de um turno
 
-**As atividades planeadas não se gravam: calculam-se.** Uma "ocorrência planeada" é o par `(plano_atividade_id, planeado_para)` e obtém-se assim:
+**As atividades planeadas não se gravam: calculam-se.** Uma "ocorrência planeada" é o par `(plano_hora_id, planeado_para)` e obtém-se assim:
 
 1. Para o intervalo pedido (por exemplo, do início do turno anterior ao fim do próximo, RD-05), percorrer cada dia do intervalo, no fuso horário da organização.
-2. Para cada horário cujo `dias_semana` inclui o dia da semana: `planeado_para = dia + hora`, convertido para `timestamptz` com o fuso da organização.
-3. Manter só as ocorrências em que `valido_desde <= planeado_para` e (`valido_ate` nula ou `planeado_para < valido_ate`).
-4. Marcar como **suspensas** as que caem dentro de uma ausência do utente (6.5).
-5. O **turno** de cada ocorrência é o turno que contém a `hora`.
-6. Juntar com os registos: uma ocorrência está **tratada** se existe um registo com o mesmo `plano_atividade_id` e `planeado_para`, que não esteja anulado nem rejeitado. "Tratada" quer dizer registada, seja qual for o resultado: "Não comeu" é uma atividade tratada.
+2. Para cada frequência, ver se o dia conta:
+   - dentro de `data_inicio` e `data_fim`;
+   - **única:** é a `data_inicio`;
+   - **diária:** os dias desde a `data_inicio` são múltiplo de `repetir_cada`;
+   - **semanal:** o dia da semana está em `dias_semana`, e as semanas (de segunda a domingo) desde a da `data_inicio` são múltiplo de `repetir_cada`;
+   - **mensal:** o mesmo dia do mês da `data_inicio`, e os meses desde ela são múltiplo de `repetir_cada`. Num mês sem esse dia (31 em abril), usa-se o último dia do mês. ⚠️ O MySenior não mostra o que faz neste caso;
+   - se `inclui_feriados` for falso e o dia estiver em `feriados`, não conta.
+3. Para cada hora dessa frequência: `planeado_para = dia + hora`, convertido para `timestamptz` com o fuso da organização. Nas horas "durante o turno", `planeado_para` é o início desse turno nesse dia.
+4. Manter só as ocorrências em que `valido_desde <= planeado_para` e (`valido_ate` nula ou `planeado_para < valido_ate`).
+5. Marcar como **suspensas** as que caem dentro de uma ausência do utente (6.5).
+6. O **turno** de cada ocorrência é o que contém a hora, ou o da linha, nas horas "durante o turno".
+7. Juntar com os registos: uma ocorrência está **tratada** se existe um registo com o mesmo `plano_hora_id` e `planeado_para`, que não esteja anulado nem rejeitado. "Tratada" quer dizer registada, seja qual for o resultado: "Não comeu" é uma atividade tratada.
 
 O estado que o tablet mostra (RD-03, RD-05), ⚠️ a confirmar com o MySenior:
 
-| Estado            | Quando                                              |
-| ----------------- | --------------------------------------------------- |
-| Por tratar        | Do turno atual, hora ainda não passou, sem registo. |
-| Hora ultrapassada | Do turno atual, hora já passou, sem registo.        |
-| Em atraso         | De um turno anterior, sem registo.                  |
-| Tratada           | Tem registo.                                        |
-| Suspensa          | O utente estava ausente. Não conta como em atraso.  |
+| Estado            | Quando                                                                     |
+| ----------------- | -------------------------------------------------------------------------- |
+| Por tratar        | Do turno atual, hora ainda não passou (ou "durante o turno"), sem registo. |
+| Hora ultrapassada | Do turno atual, com hora certa que já passou, sem registo.                 |
+| Em atraso         | De um turno anterior, sem registo.                                         |
+| Tratada           | Tem registo.                                                               |
+| Suspensa          | O utente estava ausente. Não conta como em atraso.                         |
 
-**O mesmo cálculo corre no servidor e no tablet**, num pacote TypeScript partilhado e sem dependências (nome a decidir no ticket). O tablet descarrega o plano dos utentes que pode ver (ADR-003, 3.5), os turnos e as ausências, e calcula offline. O servidor usa o mesmo pacote nas respostas à API, e as estatísticas de meses inteiros fazem-no em tarefas de fundo (ADR-002).
+**O mesmo cálculo corre no servidor e no tablet**, num pacote TypeScript partilhado e sem dependências (nome a decidir no ticket). O tablet descarrega o plano dos utentes que pode ver (ADR-003, 3.5), os turnos, os feriados e as ausências, e calcula offline. O servidor usa o mesmo pacote nas respostas à API, e as estatísticas de meses inteiros fazem-no em tarefas de fundo (ADR-002).
 
 **Porquê calcular em vez de gravar:**
 
 - mudar o plano tem efeito na hora, sem trabalhos de fundo nem linhas de amanhã por apagar ou refazer;
 - não há um trabalho noturno que, se falhar, deixa o tablet sem atividades;
-- o histórico vem do `valido_desde`/`valido_ate`, por isso não se perde nada;
+- o histórico vem das versões (`valido_desde`/`valido_ate`), por isso não se perde nada;
 - o volume do cálculo é pequeno: um local com 50 utentes e 15 atividades por dia são 750 ocorrências por dia, calculadas em memória.
 
 _Rejeitado:_ **gravar as atividades do dia** numa tabela `atividades_planeadas`, criadas por um trabalho do pg-boss todas as noites. As consultas seriam mais simples, mas:
@@ -283,7 +313,9 @@ _Rejeitado:_ **gravar as atividades do dia** numa tabela `atividades_planeadas`,
 
 Se um dia as estatísticas pedirem, pode criar-se um resumo diário gravado (por utente, tipo e dia) a partir deste cálculo, sem mudar o modelo.
 
-_Rejeitado:_ calcular sem `valido_desde`/`valido_ate` (editar as linhas no sítio). O passado mudaria com cada alteração ao plano.
+_Rejeitado:_ editar as versões no sítio. O passado mudaria com cada alteração ao plano.
+
+_Rejeitado:_ uma regra de repetição genérica (o `RRULE` dos calendários). Cobre muito mais do que o MySenior oferece, e o cálculo e os testes ficariam bem maiores para casos que ninguém usa.
 
 ### 6.4 Horas, fusos e mudança de hora
 
@@ -321,8 +353,8 @@ _Rejeitado:_ uma tabela-mãe `registos` com o envelope e tabelas-filhas por tipo
 | (colunas de registo assinado) |                 |                                                                                           |
 | `utente_id`                   | `uuid NOT NULL` | → `utentes`, `CASCADE`.                                                                   |
 | `tipo_atividade_id`           | `uuid NOT NULL` | → `tipos_atividade`.                                                                      |
-| `plano_atividade_id`          | `uuid`          | → `plano_atividades`. **Nula = atividade não planeada** (RD-07).                          |
-| `planeado_para`               | `timestamptz`   | Preenchida se e só se `plano_atividade_id` estiver preenchida (`CHECK`).                  |
+| `plano_hora_id`               | `uuid`          | → `plano_atividades_horas`. **Nula = atividade não planeada** (RD-07).                    |
+| `planeado_para`               | `timestamptz`   | Preenchida se e só se `plano_hora_id` estiver preenchida (`CHECK`).                       |
 | `opcao_resultado_id`          | `uuid`          | A avaliação (Bem, Fez…). Tem de ser do mesmo tipo de atividade (verificado na aplicação). |
 | `nivel_ajuda`                 | `text`          | O que de facto aconteceu.                                                                 |
 | `observacoes`                 | `text`          | Dado de saúde. Nunca em logs nem no Sentry (ADR-006).                                     |
@@ -330,8 +362,8 @@ _Rejeitado:_ uma tabela-mãe `registos` com o envelope e tabelas-filhas por tipo
 - **`registos_atividade_valores`**: `registo_atividade_id`, `campo_medicao_id`, `valor numeric NOT NULL`. Uma linha por medição (sistólica, diastólica…).
   - _Rejeitado:_ um `jsonb` no registo. Sem chave estrangeira nem tipo, e os gráficos de evolução (FU-02) e os limites ficam mais difíceis.
 - **`registos_atividade_ajudantes`**: `registo_atividade_id`, `funcionario_id` ("+ AJUDANTE", RD-06).
-- Índices: `(organizacao_id, utente_id, registado_em DESC)` para os últimos registos (RD-06, "Últimos registos") e `(organizacao_id, plano_atividade_id, planeado_para)` para a junção do 6.3.
-- **Sem unicidade em `(plano_atividade_id, planeado_para)`.** Dois tablets offline podem registar a mesma atividade, e o ADR-003 manda nunca descartar um registo. O ecrã mostra "registada 2 vezes" e a pessoa anula uma.
+- Índices: `(organizacao_id, utente_id, registado_em DESC)` para os últimos registos (RD-06, "Últimos registos") e `(organizacao_id, plano_hora_id, planeado_para)` para a junção do 6.3.
+- **Sem unicidade em `(plano_hora_id, planeado_para)`.** Dois tablets offline podem registar a mesma atividade, e o ADR-003 manda nunca descartar um registo. O ecrã mostra "registada 2 vezes" e a pessoa anula uma.
 - **Volume:** ~365 mil linhas por ano para 50 utentes (ADR-002). Não se particiona agora; é o degrau 2 do ADR-002 quando for preciso.
 
 **`tipos_ocorrencia`** (catálogo, RD-09: Queda, Febre, Recusa alimentar…): `nome`, `codigo`, `ativo`.
@@ -355,19 +387,19 @@ Cada passo é um ticket com a sua migração e os seus testes. O teste de catál
 1. **Locais, turnos, funções e funcionários** (sem credenciais). Valores por omissão dos turnos e das funções.
 2. **Utentes e inscrições**, com o gerador de dados fictícios do `packages/fake-data`.
 3. **Catálogo de atividades e de ocorrências**, com os valores por omissão.
-4. **Plano de cuidados e o pacote do cálculo do 6.3**, com testes de mudança de hora, ausências e mudanças de plano.
+4. **Plano de cuidados, feriados e o pacote do cálculo do 6.3**, com testes de cada frequência, feriados, mudança de hora, ausências e mudanças de plano.
 5. **Registos de atividade, ocorrências e ausências**: depende do ticket do login (chaves de registo, ADR-003).
 
 O `planos_individuais`, o `utentes_identificacao` e o `utentes_saude` só se criam quando um ecrã os usar (M3).
 
 ## 9. Perguntas em aberto
 
-Para confirmar no MySenior (só leitura, com o dono presente) ou com a Coophousing. Nenhuma bloqueia os passos 1 a 3 acima.
+Para confirmar com a Coophousing ou no Registo Diário do MySenior (só leitura, com o dono presente). Nenhuma bloqueia a implementação.
 
-1. **Onde vive o plano de cuidados no MySenior** quando o utente não tem plano individual, e com que campos: há dias da semana? Há atividades "uma vez por mês" (por exemplo, o peso)? Se houver, `dias_semana` não chega e acrescenta-se uma regra de repetição. Bloqueia o passo 4.
-2. **Os níveis de ajuda** (corações) e os seus nomes.
-3. **Atividades sem hora fixa** ("durante o turno") existem? Este desenho assume que todas têm hora.
-4. **Os estados do RD-03** (em atraso, por tratar, hora ultrapassada): a tabela do 6.3 é uma dedução.
-5. **Corrigir um registo** no MySenior: edita, apaga ou não deixa?
-6. **Valores do sexo** e dos outros campos de escolha da ficha.
-7. **O formulário do plano individual** (para o M3).
+1. **Os estados do RD-03** (em atraso, por tratar, hora ultrapassada): a tabela do 6.3 é uma dedução.
+2. **Corrigir um registo** no MySenior: edita, apaga ou não deixa?
+3. **Frequência mensal num dia que o mês não tem** (31 em abril): o 6.3 assume o último dia do mês.
+4. **Valores do sexo** e dos outros campos de escolha da ficha.
+5. **O formulário do plano individual** (para o M3): os campos já estão visíveis nos modelos do MySenior, falta desenhá-los.
+
+Respondidas na sessão de 12/12/2026 (só leitura dos modelos dos ecrãs, sem dados de utentes): onde vive o plano de cuidados (6.1), as frequências e as horas "durante o turno" (6.2) e os níveis de ajuda (secção 5).
