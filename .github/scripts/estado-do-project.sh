@@ -90,3 +90,16 @@ while IFS=$'\t' read -r nr atuais; do
   fi
 done < "$tmp/issues.tsv"
 echo "Issues mudados: $mudancas"
+
+# O token expira (validade de 1 ano): a 30 dias do fim, a execução fica vermelha e o painel avisa.
+# O GitHub diz a data no cabeçalho github-authentication-token-expiration; sem ele, não expira.
+expira=$(GH_TOKEN="$PROJECT_TOKEN" gh api -i user 2>/dev/null \
+  | awk -F': ' 'tolower($1) == "github-authentication-token-expiration" { sub(/\r$/, "", $2); print $2 }')
+if [ -n "$expira" ]; then
+  dias=$(jq -rn --arg d "$expira" '($d | sub(" UTC$"; "Z") | sub(" "; "T") | fromdateiso8601) - now | ./86400 | floor')
+  if [ "$dias" -lt 30 ]; then
+    echo "::error::O token PROJECT_SYNC_TOKEN expira daqui a $dias dias ($expira): cria um novo e guarda-o nos três repositórios."
+    exit 1
+  fi
+  echo "Token válido por mais $dias dias."
+fi
