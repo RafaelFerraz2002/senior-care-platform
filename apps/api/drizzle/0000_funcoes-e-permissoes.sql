@@ -25,7 +25,7 @@ $$;
 -- Não é SECURITY DEFINER: corre com as permissões de quem a chama.
 CREATE FUNCTION organizacao_atual() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog
 AS $$
   SELECT NULLIF(current_setting('app.organizacao_id', true), '')::uuid
 $$;

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/create-app.js';
 import { DatabaseService, MissingOrganizacaoError, organizacoes } from '../src/database/index.js';
-import { testeIsolamento, testTablesSql } from './esquema-de-teste.js';
+import { testeIsolamento, testTablesSql } from './test-schema.js';
 import { createTestDatabase, type TestDatabase } from './test-database.js';
 
 // ADR-002, teste obrigatório "isolamento A/B": no contexto da A, a B não existe.
@@ -40,6 +40,11 @@ describe('isolamento entre organizações', () => {
     await db?.drop();
   });
 
+  /** A mensagem do erro do Postgres, que o Drizzle embrulha no `cause`. */
+  function causeOf(error: unknown): string {
+    return String((error as { cause?: unknown } | undefined)?.cause ?? error);
+  }
+
   /** O nome da linha da B visto pelo dono, que não está sujeito ao RLS. */
   async function nomeDaLinhaB(): Promise<string[]> {
     return db.queryAsDono(`SELECT nome FROM teste_isolamento WHERE id = '${LINHA_B}'`);
@@ -68,14 +73,15 @@ describe('isolamento entre organizações', () => {
   });
 
   it('mudar uma linha da A para a B falha', async () => {
-    await expect(
-      database.withOrganizacao(a.id, (tx) =>
+    const error = await database
+      .withOrganizacao(a.id, (tx) =>
         tx
           .update(testeIsolamento)
           .set({ organizacaoId: b.id })
           .where(eq(testeIsolamento.id, LINHA_A)),
-      ),
-    ).rejects.toThrow();
+      )
+      .catch((caught: unknown) => caught);
+    expect(causeOf(error)).toMatch(/row-level security policy/);
   });
 
   it('apagar linhas da B afeta 0 linhas', async () => {
@@ -92,9 +98,7 @@ describe('isolamento entre organizações', () => {
         tx.insert(testeIsolamento).values({ organizacaoId: b.id, nome: 'intrusa' }),
       )
       .catch((caught: unknown) => caught);
-    expect(String((error as { cause?: unknown }).cause ?? error)).toMatch(
-      /row-level security policy/,
-    );
+    expect(causeOf(error)).toMatch(/row-level security policy/);
     expect(
       await db.queryAsDono(`SELECT count(*) FROM teste_isolamento WHERE nome = 'intrusa'`),
     ).toEqual(['0']);
@@ -117,11 +121,12 @@ describe('isolamento entre organizações', () => {
   });
 
   it('o app não cria organizações', async () => {
-    await expect(
-      database.withOrganizacao(a.id, (tx) =>
+    const error = await database
+      .withOrganizacao(a.id, (tx) =>
         tx.insert(organizacoes).values({ nome: 'Organização intrusa (fictícia)' }),
-      ),
-    ).rejects.toThrow();
+      )
+      .catch((caught: unknown) => caught);
+    expect(causeOf(error)).toMatch(/permission denied/);
     expect(await db.queryAsDono('SELECT count(*) FROM organizacoes')).toEqual(['2']);
   });
 });

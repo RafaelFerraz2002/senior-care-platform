@@ -149,7 +149,7 @@ export const utentes = pgTable(
     ...organizacaoColumns(), // organizacao_id uuid NOT NULL → organizacoes(id)
     nome: text('nome').notNull(),
   },
-  (table) => organizacaoTableRules(table), // unique (organizacao_id, id), índice e a política canónica
+  (table) => organizacaoTableRules(table), // unique (organizacao_id, id) e a política canónica
 );
 ```
 
@@ -177,7 +177,7 @@ Uma tabela da organização tem **uma só política**, a canónica (`isolamento_
 
 Os testes de segurança correm sempre no check `seguranca` e não têm exceção nem quarentena:
 
-- **Catálogo** (`apps/api/test/catalogo.ts`): olha para tudo a que o `app` chega. Cada tabela ou é da organização e cumpre as regras acima (coluna, RLS sem `FORCE`, exatamente a política canónica, chave para `organizacoes`, chaves estrangeiras compostas), ou está na lista `PLATFORM_TABLES`. Também recusa vistas sem `security_invoker`, vistas materializadas acessíveis ao `app`, funções `SECURITY DEFINER` fora da lista `RESTRICTED_FUNCTIONS` e o acesso do `app` às migrações. Uma tabela nova da plataforma ou uma função restrita entra nessas listas, com o motivo e revisão no PR. O verificador testa-se a si próprio com objetos estragados de propósito.
+- **Catálogo** (`apps/api/test/catalog.ts`): olha para tudo a que o `app` chega. Cada tabela ou é da organização e cumpre as regras acima (coluna, RLS sem `FORCE`, exatamente a política canónica, chave para `organizacoes`, chaves estrangeiras compostas), ou está na lista `PLATFORM_TABLES`. Também recusa vistas sem `security_invoker`, vistas materializadas acessíveis ao `app`, funções `SECURITY DEFINER` fora da lista `RESTRICTED_FUNCTIONS` e o acesso do `app` às migrações. Uma tabela nova da plataforma ou uma função restrita entra nessas listas, com o motivo e revisão no PR. O verificador testa-se a si próprio com objetos estragados de propósito.
 - **Papéis, isolamento A/B, pool e chaves compostas:** os outros testes obrigatórios do ADR-002, com as organizações fictícias A e B do `@scp/fake-data` (`organizacoesDeTeste()`).
 
 Cada ficheiro de teste de integração recebe uma base nova, clonada de uma base modelo já migrada (`apps/api/test/test-database.ts`), num só Postgres por execução.

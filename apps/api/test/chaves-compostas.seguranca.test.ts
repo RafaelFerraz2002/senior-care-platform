@@ -1,7 +1,7 @@
 import { organizacoesDeTeste } from '@scp/fake-data';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { testTablesSql } from './esquema-de-teste.js';
+import { testTablesSql } from './test-schema.js';
 import { createTestDatabase, type TestDatabase } from './test-database.js';
 
 // ADR-002, teste obrigatório "chaves compostas": uma linha de uma organização nunca aponta para uma

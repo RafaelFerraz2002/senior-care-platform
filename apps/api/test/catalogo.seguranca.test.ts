@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { checkCatalog } from './catalogo.js';
-import { testTablesSql } from './esquema-de-teste.js';
-import { tabelaDaOrganizacaoSql, tabelaFilhaSql } from './tabelas-de-teste.js';
+import { checkCatalog } from './catalog.js';
+import { testTablesSql } from './test-schema.js';
+import { tabelaDaOrganizacaoSql, tabelaFilhaSql } from './test-tables.js';
 import { createTestDatabase, type TestDatabase } from './test-database.js';
 
 // O verificador do catálogo testa-se a si próprio: hoje ainda não há tabelas da organização, por isso
@@ -93,6 +93,18 @@ describe('verificador do catálogo (ADR-002)', () => {
     );
   });
 
+  it('aponta permissões a mais do app numa tabela da organização', async () => {
+    await db.queryAsDono(`${tabelaDaOrganizacaoSql('t')} GRANT TRUNCATE ON t TO app;`);
+    expect(await checkCatalog(db)).toContain('t: o app tem permissões a mais (TRUNCATE)');
+  });
+
+  it('aponta uma tabela com regras', async () => {
+    await db.queryAsDono(`
+      ${tabelaDaOrganizacaoSql('t')}
+      CREATE RULE copia AS ON INSERT TO t DO ALSO NOTIFY t;`);
+    expect(await checkCatalog(db)).toContain('t: tem regras (CREATE RULE)');
+  });
+
   it('aponta uma vista sem security_invoker', async () => {
     await db.queryAsDono(`${tabelaDaOrganizacaoSql('t')} CREATE VIEW v AS SELECT * FROM t;`);
     expect(await checkCatalog(db)).toContain('v: vista sem security_invoker');
@@ -100,7 +112,7 @@ describe('verificador do catálogo (ADR-002)', () => {
 
   it('aceita uma vista com security_invoker', async () => {
     await db.queryAsDono(
-      `${tabelaDaOrganizacaoSql('t')} CREATE VIEW v WITH (security_invoker = true) AS SELECT * FROM t;`,
+      `${tabelaDaOrganizacaoSql('t')} CREATE VIEW v WITH (security_invoker = on) AS SELECT * FROM t;`,
     );
     expect(await checkCatalog(db)).toEqual([]);
   });

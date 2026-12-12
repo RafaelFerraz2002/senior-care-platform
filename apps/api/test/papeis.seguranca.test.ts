@@ -40,12 +40,22 @@ describe('o papel app', () => {
     ).toEqual([]);
   });
 
-  it('não pode criar objetos no schema public', async () => {
+  it('não pode criar objetos em nenhum schema', async () => {
     expect(
-      await db.queryAsSuperuser(`SELECT has_schema_privilege('app', 'public', 'CREATE')`),
-    ).toEqual(['f']);
+      await db.queryAsSuperuser(`
+        SELECT nspname FROM pg_namespace
+         WHERE nspname <> 'information_schema' AND nspname NOT LIKE 'pg\\_%'
+           AND has_schema_privilege('app', oid, 'CREATE')`),
+    ).toEqual([]);
     await expect(db.queryAsApp('CREATE TABLE intrusa (x int)')).rejects.toThrow(
       /permission denied/,
     );
+  });
+
+  it('não pode criar tabelas temporárias', async () => {
+    expect(
+      await db.queryAsSuperuser(`SELECT has_database_privilege('app', current_database(), 'TEMP')`),
+    ).toEqual(['f']);
+    await expect(db.queryAsApp('CREATE TEMP TABLE t (x int)')).rejects.toThrow(/permission denied/);
   });
 });

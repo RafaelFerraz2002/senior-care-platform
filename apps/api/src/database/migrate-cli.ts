@@ -13,9 +13,17 @@ try {
   await applyMigrations(url);
   console.log('Migrações aplicadas.');
 } catch (error) {
-  // Só o código do erro: a mensagem do pg pode trazer o anfitrião ou o utilizador.
-  const code = (error as { code?: string }).code ?? 'sem código';
-  console.error(`As migrações falharam (${code}).`);
-  console.error(error instanceof Error ? error.message : error);
+  // Erros de ligação e de autenticação (08, 28, 3D, ou sem SQLSTATE) só mostram o código: a mensagem
+  // traz o utilizador, o anfitrião ou a base, e vai parar aos logs do CI. Um erro de SQL mostra a
+  // mensagem, que é sobre a migração e faz falta para a corrigir.
+  // O Drizzle embrulha o erro do pg no `cause`.
+  const pgError = ((error as { cause?: unknown }).cause ?? error) as {
+    code?: string;
+    message?: string;
+  };
+  const code = pgError.code;
+  const sqlError = code !== undefined && /^[0-9A-Z]{5}$/.test(code) && !/^(08|28|3D)/.test(code);
+  console.error(`As migrações falharam (${code ?? 'sem código'}).`);
+  if (sqlError) console.error(pgError.message);
   process.exit(1);
 }

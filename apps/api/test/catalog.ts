@@ -68,6 +68,7 @@ interface Relation {
   rls: boolean;
   force: boolean;
   securityInvoker: boolean;
+  hasRules: boolean;
   organizacaoId: { type: string; notNull: boolean } | null;
   policies: Policy[];
   foreignKeys: ForeignKey[];
@@ -83,7 +84,12 @@ SELECT coalesce(json_agg(r ORDER BY r.name), '[]') FROM (
          c.relkind AS kind,
          c.relrowsecurity AS rls,
          c.relforcerowsecurity AS force,
-         coalesce('security_invoker=true' = ANY (c.reloptions), false) AS "securityInvoker",
+         coalesce(EXISTS (SELECT 1 FROM unnest(c.reloptions) AS option
+                           WHERE lower(option) IN ('security_invoker=true', 'security_invoker=on',
+                                                   'security_invoker=1', 'security_invoker=yes')),
+                  false) AS "securityInvoker",
+         EXISTS (SELECT 1 FROM pg_rewrite w WHERE w.ev_class = c.oid AND w.rulename <> '_RETURN')
+           AS "hasRules",
          (SELECT json_build_object('type', format_type(a.atttypid, a.atttypmod), 'notNull', a.attnotnull)
             FROM pg_attribute a
            WHERE a.attrelid = c.oid AND a.attname = 'organizacao_id' AND NOT a.attisdropped
@@ -142,15 +148,14 @@ export async function checkCatalog(db: TestDatabase): Promise<string[]> {
 
   const reachable = relations.filter((relation) => relation.privileges.length > 0);
   const organizacaoTables = new Set(
-    reachable.filter((r) => isTable(r) && !(r.name in PLATFORM_TABLES)).map((r) => r.name),
+    reachable.filter((r) => isTable(r) && !isPlatformTable(r)).map((r) => r.name),
   );
 
-  const problems = reachable.flatMap((relation) => {
-    if (relation.kind === 'v') return checkView(relation);
-    if (relation.kind === 'm') return [`${relation.name}: vista materializada acessível ao app`];
-    if (relation.name in PLATFORM_TABLES) return checkPlatformTable(relation);
-    return checkOrganizacaoTable(relation, organizacaoTables);
-  });
+  const problems = reachable.flatMap((relation) => [
+    ...checkRelation(relation, organizacaoTables),
+    // Uma regra (CREATE RULE) corre com as permissões do dono da tabela e passa ao lado do RLS.
+    ...(relation.hasRules ? [`${relation.name}: tem regras (CREATE RULE)`] : []),
+  ]);
   for (const fn of securityDefiners) {
     if (!RESTRICTED_FUNCTIONS.includes(fn)) {
       problems.push(`${fn}: função SECURITY DEFINER fora da lista de funções restritas`);
@@ -160,6 +165,17 @@ export async function checkCatalog(db: TestDatabase): Promise<string[]> {
     problems.push('drizzle: o app chega às tabelas de controlo das migrações');
   }
   return problems;
+}
+
+function checkRelation(relation: Relation, organizacaoTables: Set<string>): string[] {
+  if (relation.kind === 'v') return checkView(relation);
+  if (relation.kind === 'm') return [`${relation.name}: vista materializada acessível ao app`];
+  if (isPlatformTable(relation)) return checkPlatformTable(relation);
+  return checkOrganizacaoTable(relation, organizacaoTables);
+}
+
+function isPlatformTable(relation: Relation): boolean {
+  return Object.hasOwn(PLATFORM_TABLES, relation.name);
 }
 
 function isTable(relation: Relation): boolean {
@@ -204,7 +220,9 @@ function checkPolicies(table: Relation, expected: ExpectedPolicy[]): string[] {
 }
 
 function checkPlatformTable(table: Relation): string[] {
-  const expected = PLATFORM_TABLES[table.name];
+  const expected = Object.hasOwn(PLATFORM_TABLES, table.name)
+    ? PLATFORM_TABLES[table.name]
+    : undefined;
   if (!expected) return [];
   const problems = [...checkRls(table), ...checkPolicies(table, expected.policies)];
   if (table.privileges.join(',') !== expected.privileges.join(',')) {
@@ -215,8 +233,15 @@ function checkPlatformTable(table: Relation): string[] {
   return problems;
 }
 
+/** O que o app pode fazer numa tabela da organização. O TRUNCATE ignora o RLS e apagaria tudo. */
+const ORGANIZACAO_PRIVILEGES = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
+
 function checkOrganizacaoTable(table: Relation, organizacaoTables: Set<string>): string[] {
   const problems = [...checkRls(table)];
+  const extra = table.privileges.filter((privilege) => !ORGANIZACAO_PRIVILEGES.includes(privilege));
+  if (extra.length > 0) {
+    problems.push(`${table.name}: o app tem permissões a mais (${extra.join(', ')})`);
+  }
   const column = table.organizacaoId;
   if (!column || column.type !== 'uuid' || !column.notNull) {
     problems.push(`${table.name}: tabela da organização sem organizacao_id uuid NOT NULL`);

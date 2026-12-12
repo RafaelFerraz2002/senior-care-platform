@@ -27,9 +27,8 @@ describe('migrações e bases clonadas', () => {
     ).toEqual(['dono']);
   });
 
-  it('o app liga-se à base clonada e não consegue criar tabelas temporárias', async () => {
+  it('o app liga-se à base clonada', async () => {
     expect(await db.queryAsApp('SELECT current_user')).toEqual(['app']);
-    await expect(db.queryAsApp('CREATE TEMP TABLE t (x int)')).rejects.toThrow(/permission denied/);
   });
 
   it('o app só pode ler a organizacoes', async () => {

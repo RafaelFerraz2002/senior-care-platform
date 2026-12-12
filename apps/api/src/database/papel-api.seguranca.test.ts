@@ -28,7 +28,10 @@ describe('papel da base de dados usado pela API', () => {
     const role = `teste_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
     temporaryRoles.push(role);
     await db.queryAsSuperuser(
-      `CREATE ROLE ${role} LOGIN PASSWORD '${TEST_PASSWORDS.app}' ${attributes}`,
+      `CREATE ROLE ${role} LOGIN PASSWORD '${TEST_PASSWORDS.app}' ${attributes}`.replace(
+        'LOGIN PASSWORD',
+        attributes.includes('NOLOGIN') ? 'PASSWORD' : 'LOGIN PASSWORD',
+      ),
     );
     await db.queryAsSuperuser(`GRANT CONNECT ON DATABASE "${db.name}" TO ${role}`);
     return role;
@@ -53,7 +56,8 @@ describe('papel da base de dados usado pela API', () => {
   });
 
   afterAll(async () => {
-    for (const role of temporaryRoles) {
+    // Ao contrário da criação: um papel só se apaga depois dos que são membros dele.
+    for (const role of temporaryRoles.reverse()) {
       await db.queryAsSuperuser(
         `REVOKE CONNECT ON DATABASE "${db.name}" FROM ${role}; DROP ROLE IF EXISTS ${role}`,
       );
@@ -78,6 +82,25 @@ describe('papel da base de dados usado pela API', () => {
     await expect(startApi(db.urlFor('postgres', TEST_PASSWORDS.superuser))).rejects.toThrow(
       /é superutilizador/,
     );
+  });
+
+  it('recusa arrancar com um papel membro de um papel com BYPASSRLS', async () => {
+    const privileged = await createTemporaryRole('NOLOGIN BYPASSRLS');
+    const role = await createTemporaryRole(`IN ROLE ${privileged}`);
+    await expect(startApi(db.urlFor(role, TEST_PASSWORDS.app))).rejects.toThrow(/tem BYPASSRLS/);
+  });
+
+  it('recusa arrancar com um papel membro de um superutilizador', async () => {
+    const privileged = await createTemporaryRole('NOLOGIN SUPERUSER');
+    const role = await createTemporaryRole(`IN ROLE ${privileged}`);
+    await expect(startApi(db.urlFor(role, TEST_PASSWORDS.app))).rejects.toThrow(
+      /é superutilizador/,
+    );
+  });
+
+  it('recusa arrancar com um papel com CREATEROLE', async () => {
+    const role = await createTemporaryRole('CREATEROLE');
+    await expect(startApi(db.urlFor(role, TEST_PASSWORDS.app))).rejects.toThrow(/tem CREATEROLE/);
   });
 
   it('recusa arrancar com um papel membro do dono', async () => {

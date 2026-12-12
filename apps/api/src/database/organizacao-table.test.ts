@@ -30,9 +30,6 @@ describe('atalho das tabelas da organização', () => {
     expect(config.uniqueConstraints.map((u) => u.columns.map((c) => c.name))).toEqual([
       ['organizacao_id', 'id'],
     ]);
-    expect(config.indexes[0]?.config.columns.map((c) => (c as { name: string }).name)).toEqual([
-      'organizacao_id',
-    ]);
     expect(config.policies).toHaveLength(1);
     expect(config.policies[0]).toMatchObject({
       name: 'isolamento_organizacao',
