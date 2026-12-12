@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "timezone": "Europe/Lisbon",
-  "schedule": ["* * * * 0,6"],
+  "schedule": ["* 0-8 * * 6"],
   "labels": ["dependencies"],
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
@@ -15,15 +15,31 @@
   },
   "packageRules": [
     {
-      "description": "Ferramentas de desenvolvimento num só PR",
-      "groupName": "ferramentas de desenvolvimento",
-      "matchDepTypes": ["devDependencies"],
+      "description": "Uma vez por semana, um só PR com todas as atualizações minor e patch. Assim as versões que andam juntas (@tanstack/*, Playwright) sobem ao mesmo tempo",
+      "groupName": "dependências da semana",
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
       "description": "GitHub Actions num só PR",
       "groupName": "github actions",
       "matchManagers": ["github-actions"]
+    },
+    {
+      "description": "Versões maiores que andam juntas: todo o @tanstack no mesmo PR",
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["@tanstack/**"],
+      "groupName": "tanstack"
+    },
+    {
+      "description": "Imagem do Playwright no CI: sobe com o @playwright/test (o registo da Microsoft pode não dar a data de publicação, por isso não espera os 3 dias)",
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Versão maior do Playwright: pacote e imagem no mesmo PR",
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "groupName": "playwright"
     },
     {
       "description": "Overrides do pnpm: existem para fechar avisos de segurança e mudam-se à mão, com o ticket do aviso",
@@ -38,5 +54,17 @@
   ],
   "major": {
     "dependencyDashboardApproval": true
-  }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Imagem do Playwright usada no docker run dos workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "(?<depName>mcr\\.microsoft\\.com/playwright):(?<currentValue>v[0-9.]+-noble)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ]
 }
