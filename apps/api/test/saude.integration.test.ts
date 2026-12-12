@@ -2,26 +2,23 @@ import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/create-app.js';
-import { type TestPostgres, startTestPostgres } from './test-postgres.js';
+import { createTestDatabase, type TestDatabase } from './test-database.js';
 
 describe('GET /saude (com Postgres real)', () => {
-  let postgres: TestPostgres;
+  let db: TestDatabase;
   let app: INestApplication;
   let baseUrl: string;
-  let postgresStopped = false;
 
   beforeAll(async () => {
-    postgres = await startTestPostgres();
-    app = await createApp({ databaseUrl: postgres.url });
+    db = await createTestDatabase();
+    app = await createApp({ databaseUrl: db.appUrl });
     await app.listen(0, '127.0.0.1');
     baseUrl = await app.getUrl();
   });
 
   afterAll(async () => {
     await app?.close();
-    if (!postgresStopped) {
-      await postgres?.stop();
-    }
+    await db?.drop();
   });
 
   it('responde ok com a base de dados ligada', async () => {
@@ -35,16 +32,16 @@ describe('GET /saude (com Postgres real)', () => {
     // O pedido ao /saude obriga a pool real da API a ligar-se.
     await fetch(`${baseUrl}/saude`);
 
-    const rows = await postgres.queryAsSuperuser(
+    const rows = await db.queryAsSuperuser(
       `SELECT a.usename, r.rolsuper, r.rolbypassrls
          FROM pg_stat_activity a JOIN pg_roles r ON r.rolname = a.usename
-        WHERE a.datname = 'scp_test' AND a.backend_type = 'client backend'
+        WHERE a.datname = current_database() AND a.backend_type = 'client backend'
           AND a.pid <> pg_backend_pid()
         GROUP BY 1, 2, 3`,
     );
-    const all = await postgres.queryAsSuperuser(
+    const all = await db.queryAsSuperuser(
       `SELECT DISTINCT usename FROM pg_stat_activity
-        WHERE datname = 'scp_test' AND backend_type = 'client backend'
+        WHERE datname = current_database() AND backend_type = 'client backend'
           AND pid <> pg_backend_pid()`,
     );
 
@@ -60,10 +57,9 @@ describe('GET /saude (com Postgres real)', () => {
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  // Este teste fica por último: pára o Postgres.
+  // Este teste fica por último: apaga a base. Não pára o contentor, que os outros ficheiros partilham.
   it('responde 503 sem derrubar a API quando a base de dados está em baixo', async () => {
-    await postgres.stop();
-    postgresStopped = true;
+    await db.drop();
 
     const response = await fetch(`${baseUrl}/saude`);
     expect(response.status).toBe(503);

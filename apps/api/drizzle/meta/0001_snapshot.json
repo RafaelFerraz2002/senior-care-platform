@@ -1,0 +1,62 @@
+{
+  "id": "2a581e73-40d6-4968-8787-46e5b9c1a072",
+  "prevId": "59757fb8-806c-41c7-b568-9c4078a0dc18",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.organizacoes": {
+      "name": "organizacoes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuid_generate_v7()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "organizacao_propria": {
+          "name": "organizacao_propria",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app"
+          ],
+          "using": "\"organizacoes\".\"id\" = (SELECT organizacao_atual())"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

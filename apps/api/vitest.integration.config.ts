@@ -13,6 +13,8 @@ export default defineConfig({
       'test/**/*.seguranca.test.ts',
       'src/**/*.seguranca.test.ts',
     ],
+    // Um Postgres por execução, com a base modelo já migrada; cada ficheiro clona a sua base.
+    globalSetup: ['test/global-setup.ts'],
     // O primeiro arranque pode ter de descarregar a imagem do Postgres.
     hookTimeout: 180_000,
     testTimeout: 60_000,

@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797107167003,
+      "tag": "0000_funcoes-e-permissoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797107179766,
+      "tag": "0001_organizacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797107189346,
+      "tag": "0002_organizacoes-so-leitura",
+      "breakpoints": true
+    }
+  ]
+}
