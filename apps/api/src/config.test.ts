@@ -46,4 +46,17 @@ describe('loadConfig', () => {
       ).toThrowError(`API_PORT inválida: ${value}`);
     }
   });
+
+  it('a configuração da API não lê o MIGRATION_DATABASE_URL', () => {
+    const migrationUrl = 'postgresql://dono:x@localhost:5440/scp';
+    expect(() => loadConfig({ MIGRATION_DATABASE_URL: migrationUrl })).toThrowError(
+      'Variável de ambiente em falta: DATABASE_URL',
+    );
+
+    const config = loadConfig({
+      DATABASE_URL: 'postgresql://app:x@localhost:5440/scp',
+      MIGRATION_DATABASE_URL: migrationUrl,
+    });
+    expect(Object.values(config)).not.toContain(migrationUrl);
+  });
 });

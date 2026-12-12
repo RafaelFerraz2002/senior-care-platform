@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "turbo run build",
+    "db:migrate": "turbo run build --filter=@scp/api && pnpm --filter @scp/api db:migrate",
     "lint": "eslint .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

@@ -40,7 +40,9 @@ export default defineConfig({
   webServer: [
     {
       name: 'api',
-      command: 'pnpm --filter @scp/api build && pnpm --filter @scp/api start',
+      // As migrações usam o MIGRATION_DATABASE_URL do .env (papel dono); a API, o DATABASE_URL (papel app).
+      command:
+        'pnpm --filter @scp/api build && pnpm --filter @scp/api db:migrate && pnpm --filter @scp/api start',
       cwd: root,
       env,
       url: `http://localhost:${apiPort}/saude`,
