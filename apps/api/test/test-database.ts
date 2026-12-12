@@ -24,6 +24,8 @@ export interface TestDatabase {
   appUrl: string;
   /** URL com o papel dono, para preparar dados que o app não pode criar (por exemplo, organizações). */
   donoUrl: string;
+  /** URL para esta base com outro utilizador (papéis temporários dos testes, superutilizador). */
+  urlFor(user: string, password: string): string;
   /**
    * SQL como superutilizador, pelo psql dentro do contentor: o teste inspeciona a base sem a API ter
    * de expor uma via de SQL arbitrário. Devolve as linhas, com as colunas separadas por `|`.
@@ -45,11 +47,9 @@ type Role = 'postgres' | 'dono' | 'app';
  * Uma base nova para um ficheiro de teste, clonada da base modelo já migrada (ADR-005, testes).
  * Os ficheiros podem correr em paralelo: cada um só mexe na sua base.
  */
-export async function createTestDatabase(): Promise<TestDatabase> {
-  const { containerId, host, port } = inject('postgres');
+export async function createTestDatabase(name = testDatabaseName()): Promise<TestDatabase> {
   const client = await getContainerRuntimeClient();
-  const container = client.container.getById(containerId);
-  const name = `scp_test_${randomUUID().replaceAll('-', '')}`;
+  const container = client.container.getById(inject('postgres').containerId);
 
   async function psql(role: Role, database: string, sql: string): Promise<string[]> {
     const password = role === 'postgres' ? TEST_PASSWORDS.superuser : TEST_PASSWORDS[role];
@@ -68,13 +68,13 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   await cloneTemplate((sql) => psql('postgres', 'postgres', sql), name);
   await psql('postgres', name, databasePrivilegesSql);
 
-  const url = (role: 'dono' | 'app') =>
-    `postgresql://${role}:${TEST_PASSWORDS[role]}@${host}:${port}/${name}`;
+  const urlFor = (user: string, password: string) => testDatabaseUrl(name, user, password);
 
   return {
     name,
-    appUrl: url('app'),
-    donoUrl: url('dono'),
+    appUrl: urlFor('app', TEST_PASSWORDS.app),
+    donoUrl: urlFor('dono', TEST_PASSWORDS.dono),
+    urlFor,
     queryAsSuperuser: (sql) => psql('postgres', name, sql),
     queryAsDono: (sql) => psql('dono', name, sql),
     queryAsApp: (sql) => psql('app', name, sql),
@@ -86,6 +86,17 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       await psql('postgres', 'postgres', `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     },
   };
+}
+
+/** Um nome novo para uma base de teste. */
+export function testDatabaseName(): string {
+  return `scp_test_${randomUUID().replaceAll('-', '')}`;
+}
+
+/** URL para uma base de teste, mesmo que ainda não exista. */
+export function testDatabaseUrl(name: string, user: string, password: string): string {
+  const { host, port } = inject('postgres');
+  return `postgresql://${user}:${password}@${host}:${port}/${name}`;
 }
 
 const CLONE_ATTEMPTS = 20;
