@@ -26,7 +26,7 @@ Plataforma SaaS multi-organização para gestão de respostas sociais para idoso
    - o CI está verde (`gh pr checks <nr>`);
    - as conversas do review (CodeRabbit e `/code-review`) estão todas resolvidas;
    - o PR está atualizado com o `main` (se não estiver, faz "Update branch" e espera pelo CI de novo);
-   - um PR sensível (RLS e multi-organização, autenticação, RGPD, dados de saúde) já foi revisto pelo utilizador. Se não for claro que foi, pergunta-se.
+   - num PR que mexe em RLS e multi-organização, autenticação, RGPD ou dados de saúde, os testes de segurança e RGPD que o ADR-005 exige para essa mudança existem e passam, sem exceção nenhuma (nem `v8 ignore`, nem quarentena, nem valor de referência novo), e o PR não põe dados pessoais em logs, no Sentry, em seeds ou em fixtures (ADR-006). Se faltar alguma coisa, não há merge: diz-se o que falta.
 
    O merge é sempre squash: `gh pr merge <nr> --squash -R RafaelFerraz2002/senior-care-platform`. Nunca com `--admin` (passar por cima do ruleset), `--auto`, merge commit ou rebase, e nunca por um loop ou rotina sem o utilizador a pedir. Depois do merge, o issue passa a "Feito" e o utilizador fica a saber. As regras do `main` no GitHub não mudam.
 

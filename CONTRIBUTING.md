@@ -9,7 +9,7 @@ Todo o trabalho segue o processo do [ADR-004](docs/adr/004-processo-desenvolvime
 3. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/) (`feat(registo): …`, `fix(api): …`, `docs(adr): …`). Os hooks (lefthook) procuram segredos com o gitleaks (`brew install gitleaks`; sem ele, avisam e continuam), formatam e verificam ao fazer commit; não se contornam.
 4. **PR para `main`** com o título em Conventional Commits e `Closes #nr` na descrição. A descrição vem do template (`.github/pull_request_template.md`): "O que muda", a checklist "Pronto?" e `Closes #nr`.
 5. **Review:** o `/code-review` do Claude Code e o CodeRabbit comentam no PR. Cada conversa é corrigida, ou respondida com a justificação, e marcada como resolvida.
-6. **Squash merge**, feito pelo dono do repositório ou pelo Claude Code a pedido explícito do dono, PR a PR (regras no `CLAUDE.md`, ponto 9). Antes do merge: CI verde, conversas resolvidas e PR atualizado com o `main`; os PRs sensíveis (RLS, autenticação, RGPD, saúde) são revistos pelo dono primeiro. O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
+6. **Squash merge**, feito pelo dono do repositório ou pelo Claude Code a pedido explícito do dono, PR a PR (regras no `CLAUDE.md`, ponto 9). Antes do merge: CI verde, conversas resolvidas e PR atualizado com o `main`; num PR que mexe em RLS, autenticação, RGPD ou saúde, os testes de segurança e RGPD do ADR-005 existem e passam, sem exceções, e não há dados pessoais em logs nem no Sentry (ADR-006). O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
 
 ## Definição de pronto
 
