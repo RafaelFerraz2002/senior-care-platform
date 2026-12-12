@@ -78,11 +78,23 @@ export default [
               },
               message: 'A camada da base de dados só pode ser importada pelo seu index.ts.',
             },
-            // Só a camada da base de dados importa o pg.
+            // Só a camada da base de dados importa o pg e o driver do Drizzle: o resto da API chega
+            // à base de dados só pelo withOrganizacao (ADR-002). O resto do drizzle-orm (eq, and…)
+            // pode usar-se em qualquer lado, para escrever consultas dentro do tx.
             {
               from: { element: { types: typesWithoutDatabase } },
               disallow: { dependency: { source: 'pg' } },
               message: 'Só o código em apps/api/src/database pode importar o pg.',
+            },
+            {
+              from: { element: { types: typesWithoutDatabase } },
+              disallow: {
+                dependency: {
+                  source: ['drizzle-orm/node-postgres', 'drizzle-orm/node-postgres/*'],
+                },
+              },
+              message:
+                'Só o código em apps/api/src/database pode importar o driver do Drizzle (drizzle-orm/node-postgres).',
             },
           ],
         },

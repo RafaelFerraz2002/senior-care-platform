@@ -270,6 +270,9 @@ importers:
       '@scp/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@scp/fake-data':
+        specifier: workspace:*
+        version: link:../../packages/fake-data
       '@swc/core':
         specifier: 1.16.21
         version: 1.16.21

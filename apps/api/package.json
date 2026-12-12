@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@scp/config": "workspace:*",
+    "@scp/fake-data": "workspace:*",
     "@swc/core": "1.16.21",
     "@testcontainers/postgresql": "12.2.1",
     "@types/node": "26.6.6",
