@@ -8,6 +8,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-scp}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir no .env}
+      DONO_DB_PASSWORD: ${DONO_DB_PASSWORD:?definir no .env}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?definir no .env}
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5440}:5432'

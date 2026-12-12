@@ -14,14 +14,21 @@ Plataforma SaaS multi-organização para gestão de respostas sociais para idoso
 2. Branch `tipo/#nr-descricao` (ex.: `feat/#42-registo-atividade`) a partir de `main`, atualizado.
 3. Tickets de arquitetura ou funcionalidades novas passam por brainstorming → desenho aprovado → plano, **antes** de escrever código.
 4. PR para `main` com `Closes #nr` e título em Conventional Commits (`feat(registo): …`, `docs(adr): …`). Entra por **squash merge**. A descrição do PR segue o template do ADR-004: "O que muda", a checklist "Pronto?" e `Closes #nr`. Sem secção "Como rever", sem rodapé "Generated with Claude Code" e sem link da sessão. Os commits também não levam a linha `Claude-Session`.
-5. Ao começar um ticket, passa para "Em curso"; ao abrir o PR, para "Em revisão". Só o utilizador aprova o merge.
+5. Ao começar um ticket, passa para "Em curso"; ao abrir o PR, para "Em revisão". Só o utilizador aprova o merge (ver o ponto 9).
    Estados possíveis: `Backlog`, `Pronto`, `Em curso`, `Em revisão`, `Feito`.
    ```sh
    gh project item-edit 1 --owner RafaelFerraz2002 --url <url-do-issue> --field Status --value "Em curso"
    ```
 6. **Tickets sem código** (pesquisa, levantamento, páginas do Notion) não têm branch nem PR, e o resultado fica no Notion. Só fecham depois de o utilizador concordar, com um comentário que tem os links para as páginas e o que se decidiu. Se o ticket mudar alguma coisa no repositório, segue o fluxo normal, com PR.
-7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito (ver o ponto 9).
 8. **A seguir:** o milestone da fase (`.claude/projeto.md`) tem sempre 2–3 tickets abertos com a etiqueta `a-seguir`: os que fazem mais sentido fazer a seguir, pelas dependências, pelo que desbloqueiam e pela prioridade. Ao fechar um ticket, ou quando a fase muda, revê-os: tira a etiqueta aos que deixaram de ser os próximos, põe-na nos novos com um comentário curto a dizer porquê, e diz ao dono o que mudou (ele pode trocar). O painel do Notion mostra-os.
+9. **Merge pelo Claude.** O Claude pode fazer o merge, mas só a pedido explícito do utilizador, PR a PR: um pedido vale para os PRs que nomeia, e nunca para «os que estiverem prontos». Antes do merge confirma, e diz ao utilizador se algo falhar em vez de avançar:
+   - o CI está verde (`gh pr checks <nr>`);
+   - as conversas do review (CodeRabbit e `/code-review`) estão todas resolvidas;
+   - o PR está atualizado com o `main` (se não estiver, faz "Update branch" e espera pelo CI de novo);
+   - num PR que mexe em RLS e multi-organização, autenticação, RGPD ou dados de saúde, os testes de segurança e RGPD que o ADR-005 exige para essa mudança existem e passam, sem exceção nenhuma (nem `v8 ignore`, nem quarentena, nem valor de referência novo), e o PR não põe dados pessoais em logs, no Sentry, em seeds ou em fixtures (ADR-006). Se faltar alguma coisa, não há merge: diz-se o que falta.
+
+   O merge é sempre squash: `gh pr merge <nr> --squash -R RafaelFerraz2002/senior-care-platform`. Nunca com `--admin` (passar por cima do ruleset), `--auto`, merge commit ou rebase, e nunca por um loop ou rotina sem o utilizador a pedir. Depois do merge, o issue passa a "Feito" e o utilizador fica a saber. As regras do `main` no GitHub não mudam.
 
 ## Regras que não se quebram
 

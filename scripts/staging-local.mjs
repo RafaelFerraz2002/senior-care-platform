@@ -29,6 +29,8 @@ function run(command, args) {
 
 run('docker', ['compose', 'up', '-d', '--wait']);
 run('pnpm', ['build']);
+// Migrações com o papel dono (MIGRATION_DATABASE_URL), como faz o pnpm dev (#36).
+run('pnpm', ['--filter', '@scp/api', 'db:migrate']);
 
 // API compilada e as duas apps em vite preview (o proxy do preview manda o /api para a API).
 // O preview escuta em 127.0.0.1 e não em todas as interfaces: o túnel (Docker) chega-lhe pelo

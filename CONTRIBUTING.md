@@ -9,7 +9,7 @@ Todo o trabalho segue o processo do [ADR-004](docs/adr/004-processo-desenvolvime
 3. **Commits** em [Conventional Commits](https://www.conventionalcommits.org/) (`feat(registo): …`, `fix(api): …`, `docs(adr): …`). Os hooks (lefthook) procuram segredos com o gitleaks (`brew install gitleaks`; sem ele, avisam e continuam), formatam e verificam ao fazer commit; não se contornam.
 4. **PR para `main`** com o título em Conventional Commits e `Closes #nr` na descrição. A descrição vem do template (`.github/pull_request_template.md`): "O que muda", a checklist "Pronto?" e `Closes #nr`.
 5. **Review:** o `/code-review` do Claude Code e o CodeRabbit comentam no PR. Cada conversa é corrigida, ou respondida com a justificação, e marcada como resolvida.
-6. **Squash merge**, feito pelo dono do repositório. O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
+6. **Squash merge**, feito pelo dono do repositório ou pelo Claude Code a pedido explícito do dono, PR a PR (regras no `CLAUDE.md`, ponto 9). Antes do merge: CI verde, conversas resolvidas e PR atualizado com o `main`; num PR que mexe em RLS, autenticação, RGPD ou saúde, os testes de segurança e RGPD do ADR-005 existem e passam, sem exceções, e não há dados pessoais em logs nem no Sentry (ADR-006). O GitHub recusa o push direto para `main` (ver [Regras do `main`](#regras-do-main)).
 
 ## Definição de pronto
 
@@ -20,7 +20,7 @@ Segundo o ADR-004, um ticket está pronto quando:
 3. a documentação afetada está atualizada;
 4. não tem dados reais nem segredos;
 5. passou pelo review e tem todas as conversas resolvidas;
-6. o dono fez o merge, que vale como aprovação, e o issue está em **Feito**.
+6. o dono fez o merge, ou pediu-o ao Claude Code, o que vale como aprovação, e o issue está em **Feito**.
 
 ## O que cada PR tem de trazer
 
@@ -111,6 +111,76 @@ Uma mudança às regras faz-se no ficheiro, por PR, e depois aplica-se:
 id=$(gh api repos/RafaelFerraz2002/senior-care-platform/rulesets --jq '.[] | select(.name == "main") | .id')
 gh api -X PUT "repos/RafaelFerraz2002/senior-care-platform/rulesets/$id" --input .github/rulesets/main.json
 ```
+
+## Base de dados
+
+O isolamento entre organizações segue o [ADR-002](docs/adr/002-multi-tenancy.md) (multi-organização): tabelas partilhadas com `organizacao_id` e Row-Level Security (RLS) no Postgres. O desenho está em [`docs/superpowers/specs/2026-12-03-base-multi-organizacao-design.md`](docs/superpowers/specs/2026-12-03-base-multi-organizacao-design.md).
+
+### Papéis e variáveis de ambiente
+
+| Papel      | Para quê                                                                                                          | Variável                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `dono`     | Dono da base, das tabelas e das funções. Corre as migrações. A API nunca o usa.                                   | `MIGRATION_DATABASE_URL` |
+| `app`      | A API em execução. Só lê e grava dados, não é dono de nada e não contorna o RLS.                                  | `DATABASE_URL`           |
+| `postgres` | Superutilizador. Só cria a base e os papéis no arranque (`docker/postgres/init/`) e serve aos testes para clonar. | `POSTGRES_PASSWORD`      |
+
+- O dono de uma tabela fica de fora do RLS. Por isso a API **recusa-se a arrancar** se o papel do `DATABASE_URL` for superutilizador, tiver `BYPASSRLS` ou for (ele ou um papel de que é membro) dono de algum objeto. Se a base não responder ao arranque, a verificação faz-se no primeiro `withOrganizacao`, e o processo termina se falhar.
+- O papel `app` chama-se assim em todos os ambientes, porque as migrações o nomeiam. O nome do dono pode variar.
+- **Base local criada antes do #36:** recriar com `docker compose down -v` (apaga os dados locais, que são fictícios). O script de arranque, que cria os papéis, só corre numa base vazia.
+
+### Acesso aos dados: `withOrganizacao`
+
+Todo o acesso a dados da organização passa por `DatabaseService.withOrganizacao(organizacaoId, tx => …)`. Abre uma transação, põe a organização com `set_config('app.organizacao_id', …, true)` (só para essa transação) e corre a função com o `tx` do Drizzle. Recusa-se a correr sem uma organização válida.
+
+- A organização vem sempre da sessão autenticada, **nunca** do cliente (corpo, query ou cabeçalhos do pedido).
+- Só `apps/api/src/database/` importa o `pg` e o `drizzle-orm/node-postgres`: o lint recusa o resto. Os módulos podem usar o resto do `drizzle-orm` (`eq`, `and`…) para escrever consultas dentro do `tx`.
+
+### Criar uma tabela da organização
+
+No `apps/api/src/database/schema.ts`, com o atalho, para que todas as tabelas tenham as mesmas regras:
+
+```ts
+export const utentes = pgTable(
+  'utentes',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuid_generate_v7()`),
+    ...organizacaoColumns(), // organizacao_id uuid NOT NULL → organizacoes(id)
+    nome: text('nome').notNull(),
+  },
+  (table) => organizacaoTableRules(table), // unique (organizacao_id, id) e a política canónica
+);
+```
+
+Uma chave estrangeira para outra tabela da organização é **sempre composta** com o `organizacao_id`, para uma linha nunca apontar para uma linha de outra organização:
+
+```ts
+(table) => [
+  ...organizacaoTableRules(table),
+  foreignKey({
+    columns: [table.organizacaoId, table.utenteId],
+    foreignColumns: [utentes.organizacaoId, utentes.id],
+  }),
+],
+```
+
+Uma tabela da organização tem **uma só política**, a canónica (`isolamento_organizacao`): no Postgres as políticas somam-se, e uma segunda com `USING (true)` abria a tabela inteira. Nunca se usa `FORCE ROW LEVEL SECURITY`.
+
+### Migrações
+
+- **Gerar:** `pnpm --filter @scp/api db:generate` gera o SQL em `apps/api/drizzle/` a partir do schema. O SQL fica versionado e revê-se no PR.
+- **Escritas à mão** (funções, permissões, o que o Drizzle não gera): `pnpm --filter @scp/api exec drizzle-kit generate --custom --name <nome>` cria um ficheiro vazio, na ordem certa.
+- **Aplicar:** `pnpm db:migrate`, com o `MIGRATION_DATABASE_URL`. O `pnpm dev` e o e2e aplicam-nas sozinhos.
+
+### O que os testes apanham sozinhos
+
+Os testes de segurança correm sempre no check `seguranca` e não têm exceção nem quarentena:
+
+- **Catálogo** (`apps/api/test/catalog.ts`): olha para tudo a que o `app` chega. Cada tabela ou é da organização e cumpre as regras acima (coluna, RLS sem `FORCE`, exatamente a política canónica, chave para `organizacoes`, chaves estrangeiras compostas), ou está na lista `PLATFORM_TABLES`. Também recusa vistas sem `security_invoker`, vistas materializadas acessíveis ao `app`, funções `SECURITY DEFINER` fora da lista `RESTRICTED_FUNCTIONS` e o acesso do `app` às migrações. Uma tabela nova da plataforma ou uma função restrita entra nessas listas, com o motivo e revisão no PR. O verificador testa-se a si próprio com objetos estragados de propósito.
+- **Papéis, isolamento A/B, pool e chaves compostas:** os outros testes obrigatórios do ADR-002, com as organizações fictícias A e B do `@scp/fake-data` (`organizacoesDeTeste()`).
+
+Cada ficheiro de teste de integração recebe uma base nova, clonada de uma base modelo já migrada (`apps/api/test/test-database.ts`), num só Postgres por execução.
 
 ## Regras que não se quebram
 
