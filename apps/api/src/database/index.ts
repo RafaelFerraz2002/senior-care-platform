@@ -3,4 +3,5 @@
 export { DatabaseModule } from './database.module.js';
 export { DatabaseService, MissingOrganizacaoError, type Transaction } from './database.service.js';
 export { applyMigrations } from './migrate.js';
+export { organizacaoColumns, organizacaoTableRules } from './organizacao-table.js';
 export { organizacoes } from './schema.js';

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { checkCatalog } from './catalogo.js';
+import { testTablesSql } from './esquema-de-teste.js';
 import { tabelaDaOrganizacaoSql, tabelaFilhaSql } from './tabelas-de-teste.js';
 import { createTestDatabase, type TestDatabase } from './test-database.js';
 
@@ -24,6 +25,11 @@ describe('verificador do catálogo (ADR-002)', () => {
 
   it('aceita uma tabela da organização bem feita', async () => {
     await db.queryAsDono(`${tabelaDaOrganizacaoSql('mae')} ${tabelaFilhaSql('filha', 'mae')}`);
+    expect(await checkCatalog(db)).toEqual([]);
+  });
+
+  it('aceita as tabelas feitas com o atalho do schema (organizacaoColumns e organizacaoTableRules)', async () => {
+    await db.queryAsDono(await testTablesSql());
     expect(await checkCatalog(db)).toEqual([]);
   });
 
